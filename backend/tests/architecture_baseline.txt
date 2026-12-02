@@ -1,0 +1,5 @@
+# Known architecture violations (standard section 9). One "rule file" per line.
+# The list may only get shorter. Remove a line when the code is fixed.
+file-over-800-lines app/modules/journeys/presentation/api.py
+presentation-imports-other-module-infrastructure app/modules/journeys/presentation/api.py
+presentation-imports-other-module-infrastructure app/modules/local_enrichment/presentation/api.py
