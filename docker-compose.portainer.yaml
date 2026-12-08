@@ -8,8 +8,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-mapdb}
       POSTGRES_USER: ${POSTGRES_USER:-mapuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mapdevpassword}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    
+    networks:
+      default:
+      
+    # ports:
+    #   - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgis_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,8 +30,10 @@ services:
       - --algorithm
       - mld
       - /data/ivory-coast-latest.osrm
-    ports:
-      - "${OSRM_PORT:-5000}:5000"
+    # ports:
+    #   - "${OSRM_PORT:-5000}:5000"
+    networks:
+      default:
     volumes:
       - /opt/abidjanmaps/osrm:/data:ro
 
@@ -50,8 +56,13 @@ services:
       - sh
       - -c
       - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
-    ports:
-      - "${BACKEND_PORT:-8001}:8000"
+    # ports:
+    #   - "${BACKEND_PORT:-8001}:8000"
+    networks:
+      default:
+      nginx-proxy-manager_default:
+        aliases:
+          - diddimaps-api
     volumes:
       - ${OSRM_DATA_PATH:-/opt/abidjanmaps/osrm}:/data/osrm1:ro
       - /opt/abidjanmaps/osrm:/data/osrm:ro
@@ -71,6 +82,8 @@ services:
       context: ./backend
     restart: "no"
     profiles: ["validation"]
+    networks:
+      default:
     environment:
       BACKEND_BASE_URL: http://backend:8000
       VALIDATE_STAGING_MODE: ${VALIDATE_STAGING_MODE:-public}
@@ -83,3 +96,7 @@ services:
 
 volumes:
   postgis_data:
+
+networks:
+  nginx-proxy-manager_default:
+    external: true
