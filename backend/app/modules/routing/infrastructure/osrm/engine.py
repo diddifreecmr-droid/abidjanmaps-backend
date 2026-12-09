@@ -107,6 +107,7 @@ class OSRMRoutingEngine(RoutingEngine):
         self,
         start: Coordinate,
         end: Coordinate,
+        profile: str,
         max_alternatives: int = 3,
     ) -> list[Route]:
         payload = await self._request_osrm(start, end, alternatives=True)

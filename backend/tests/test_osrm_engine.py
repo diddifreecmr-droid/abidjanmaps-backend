@@ -62,7 +62,7 @@ def test_osrm_engine_returns_alternatives(monkeypatch: pytest.MonkeyPatch) -> No
 
     _use_transport(monkeypatch, handler)
 
-    routes = asyncio.run(OSRMRoutingEngine().calculate_routes(START, END, max_alternatives=2))
+    routes = asyncio.run(OSRMRoutingEngine().calculate_routes(START, END, "car", max_alternatives=2))
 
     assert [route.distance_m for route in routes] == [1450, 1600]
     assert seen[0].url.params["alternatives"] == "true"
