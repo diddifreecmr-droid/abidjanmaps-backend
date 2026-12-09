@@ -62,6 +62,16 @@ sont signes avec `AUTH_SECRET_KEY` et expirent apres `AUTH_TOKEN_EXPIRE_MINUTES`
 La cle de developpement doit etre remplacee par un secret aleatoire avant tout
 deploiement.
 
+## Fournisseurs de routage
+
+Le moteur d'itineraire (`RoutingEngine`) et l'estimateur de trafic (`TrafficEstimator`) sont
+des ports. `routing/infrastructure/provider_factory.py` choisit l'adaptateur depuis les
+reglages `ROUTING_PROVIDER` (defaut `osrm`) et `TRAFFIC_PROVIDER` (defaut `none`: pas de
+temps avec trafic). Un nom inconnu arrete le demarrage (`validate_provider_settings`, appele
+dans `create_app`). `ALLOW_PROVIDER_OVERRIDE` (defaut `false`) est reserve a un futur champ de
+requete; il n'est pas encore utilise. Les cas d'usage recoivent l'adaptateur, ils ne le
+choisissent pas.
+
 ## Correlation des requetes
 
 `app/core/observability/` (copie du squelette de service, norme section 10) lit ou cree

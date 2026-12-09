@@ -4,7 +4,7 @@ from app.modules.routing.application.dto import RouteRequestDTO
 from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
 from app.modules.routing.infrastructure.coverage.bounding_box_coverage import BoundingBoxCoverageService
 from app.modules.routing.infrastructure.pricing.default_pricing_service import DefaultPricingService
-from app.modules.routing.infrastructure.osrm.engine import OSRMRoutingEngine
+from app.modules.routing.infrastructure.provider_factory import build_routing_engine
 from app.modules.routing.presentation.schemas import (
     PriceSchema,
     RouteGeometrySchema,
@@ -18,7 +18,7 @@ router = APIRouter(tags=["routing"])
 
 def get_calculate_route_use_case() -> CalculateRoute:
     return CalculateRoute(
-        routing_engine=OSRMRoutingEngine(),
+        routing_engine=build_routing_engine(),
         pricing_service=DefaultPricingService(),
         coverage_service=BoundingBoxCoverageService(),
     )

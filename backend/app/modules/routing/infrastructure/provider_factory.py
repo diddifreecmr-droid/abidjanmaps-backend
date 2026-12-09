@@ -1,0 +1,55 @@
+"""Choose the routing engine and the traffic estimator from settings.
+
+This is composition code: use cases receive the adapter, they never pick it.
+A provider name that is not registered is a startup error, never a silent fallback.
+"""
+
+from collections.abc import Callable
+
+from app.modules.routing.application.ports.routing_engine import RoutingEngine
+from app.modules.routing.application.ports.traffic_estimator import TrafficEstimator
+from app.modules.routing.infrastructure.osrm.engine import OSRMRoutingEngine
+from app.shared.configuration.settings import Settings, settings as default_settings
+
+
+ROUTING_ENGINES: dict[str, Callable[[], RoutingEngine]] = {
+    "osrm": OSRMRoutingEngine,
+}
+
+# `none` means: no traffic estimator, the traffic time is simply not given.
+TRAFFIC_ESTIMATORS: dict[str, Callable[[], TrafficEstimator] | None] = {
+    "none": None,
+}
+
+
+class UnknownProviderError(ValueError):
+    pass
+
+
+def _unknown(kind: str, name: str, known: list[str]) -> UnknownProviderError:
+    return UnknownProviderError(
+        f"Unknown {kind} provider {name!r}. Known: {', '.join(sorted(known))}"
+    )
+
+
+def build_routing_engine(provider: str | None = None) -> RoutingEngine:
+    name = (provider or default_settings.routing_provider).strip().lower()
+    factory = ROUTING_ENGINES.get(name)
+    if factory is None:
+        raise _unknown("routing", name, list(ROUTING_ENGINES))
+    return factory()
+
+
+def build_traffic_estimator(provider: str | None = None) -> TrafficEstimator | None:
+    name = (provider or default_settings.traffic_provider).strip().lower()
+    if name not in TRAFFIC_ESTIMATORS:
+        raise _unknown("traffic", name, list(TRAFFIC_ESTIMATORS))
+    factory = TRAFFIC_ESTIMATORS[name]
+    return factory() if factory is not None else None
+
+
+def validate_provider_settings(current: Settings | None = None) -> None:
+    """Fail at startup if a configured provider is unknown."""
+    current = current or default_settings
+    build_routing_engine(current.routing_provider)
+    build_traffic_estimator(current.traffic_provider)
