@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     osrm_password: str | None = None
     osrm_profile: str = "driving"
     osrm_timeout_seconds: int = 5
+    routing_provider: str = "osrm"
+    traffic_provider: str = "none"
+    allow_provider_override: bool = False
+    google_maps_api_key: str | None = None
+    google_routes_base_url: str = "https://routes.googleapis.com"
+    google_timeout_seconds: float = 3.0
     enrichment_match_tolerance_m: float = 15.0
     database_url: str = "postgresql+asyncpg://mapuser:mapdevpassword@db:5432/mapdb"
     auth_secret_key: str = "dev-only-change-this-secret-before-deployment"

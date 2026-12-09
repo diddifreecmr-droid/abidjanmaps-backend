@@ -13,7 +13,7 @@ It does NOT own rides, drivers, final ride prices or payments (DiddiGo, DiddiPay
 - Framework: FastAPI + uvicorn, one process, modular monolith (`backend/app/main.py`).
 - Database: PostgreSQL 16 + PostGIS (`postgis/postgis:16-3.5`), SQLAlchemy 2 async + asyncpg, GeoAlchemy2.
 - Migrations: Alembic (`backend/alembic/`), run at container start in the Portainer and local-override compose files.
-- Routing engine: OSRM (`osrm-routed`, MLD algorithm, file `ivory-coast-latest.osrm`), called over HTTP with httpx (sync client).
+- Routing engine: OSRM (`osrm-routed`, MLD algorithm, file `ivory-coast-latest.osrm`), called over HTTP with `httpx.AsyncClient`.
 - Auth: PyJWT (local HS256 user tokens; RS256 service tokens through JWKS), Argon2 password hashing with `pwdlib`.
 - OSM import: `osmium` (`backend/scripts/import_osm_base.py`).
 - No Redis, no queue, no event bus, no background worker.
@@ -124,7 +124,6 @@ An agent must NOT edit these without `critical_approved: yes` in the ticket (see
 - **New `PyJWKClient` per request** in `decode_identity_service_token`: the key cache is not reused between calls (one JWKS fetch per S2S request).
 - **Insecure defaults.** `auth_secret_key` has a dev default in settings and in `docker-compose.portainer.yaml`; `osrm_base_url` defaults to an external host. Both must be overridden by env at deploy. `docker-compose.yaml` holds dev-only DB and pgAdmin passwords.
 - **`/health` is static.** It always answers `routing_engine: "available"` without calling OSRM. `/db-health` does run `SELECT 1`.
-- **Sync OSRM call.** `httpx.get` is synchronous. `POST /route` is a sync endpoint (threadpool), but `POST /routes/proposals` is `async` and calls the same sync client, so it blocks the event loop during the OSRM call.
 - **One OSRM profile.** `car`, `motorcycle`, `truck` are business profiles; all use OSRM `driving` (`OSRM_PROFILE`). The `profile` argument of `calculate_route` is not sent to OSRM. `allowed_profile` in settings is not referenced anywhere else in `backend/app/`.
 - **Mixed error shapes.** Domain and integration errors return `{status, code, message}`. Plain `HTTPException`s (user auth 401/403, many 404/409/422) return `{"detail": ...}`.
 - **Legacy aliases.** Every `/map-traces/...` user route also exists as `/journeys/...` (hidden from OpenAPI). Code and tables still say "journey"; the public word is "map-trace".

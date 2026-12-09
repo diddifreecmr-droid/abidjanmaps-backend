@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.shared.domain.vehicle import normalize_vehicle_profile
@@ -14,6 +16,8 @@ class RouteRequestSchema(BaseModel):
     profile: str = Field(default="car")
     vehicle_width_m: float | None = Field(default=None, gt=0, le=5)
     vehicle_weight_t: float | None = Field(default=None, gt=0, le=100)
+    traffic: bool = False
+    traffic_provider: str | None = Field(default=None, max_length=32)
 
     @field_validator("profile")
     @classmethod
@@ -41,6 +45,8 @@ class RouteResponseSchema(BaseModel):
     status: str
     route: RouteSchema
     price: PriceSchema
+    traffic_duration_s: int | None = None
+    traffic_status: Literal["not_requested", "ok", "unavailable"] = "not_requested"
 
 
 class RouteProposalSchema(BaseModel):

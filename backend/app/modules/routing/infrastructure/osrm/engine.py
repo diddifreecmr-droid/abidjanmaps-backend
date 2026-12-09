@@ -26,7 +26,7 @@ class OSRMRoutingEngine(RoutingEngine):
             f"{start.lng},{start.lat};{end.lng},{end.lat}"
         )
 
-    def _request_osrm(
+    async def _request_osrm(
         self,
         start: Coordinate,
         end: Coordinate,
@@ -50,12 +50,8 @@ class OSRMRoutingEngine(RoutingEngine):
             alternatives,
         )
         try:
-            response = httpx.get(
-                url,
-                params=params,
-                timeout=settings.osrm_timeout_seconds,
-                auth=auth,
-            )
+            async with httpx.AsyncClient(timeout=settings.osrm_timeout_seconds, auth=auth) as client:
+                response = await client.get(url, params=params)
         except httpx.TimeoutException as exc:
             logger.error("osrm timeout after %.2fms", (time.perf_counter() - started_at) * 1000)
             raise RoutingTimeoutError("OSRM timed out") from exc
@@ -82,13 +78,13 @@ class OSRMRoutingEngine(RoutingEngine):
         except ValueError as exc:
             raise InvalidRoutingResponseError("Invalid OSRM response") from exc
 
-    def calculate_route(
+    async def calculate_route(
         self,
         start: Coordinate,
         end: Coordinate,
         profile: str,
     ) -> Route:
-        payload = self._request_osrm(start, end, alternatives=False)
+        payload = await self._request_osrm(start, end, alternatives=False)
         routes = payload.get("routes") or []
         if not routes:
             raise NoRouteFoundError("No route found")
@@ -107,13 +103,13 @@ class OSRMRoutingEngine(RoutingEngine):
             duration_s=int(duration_s),
         )
 
-    def calculate_routes(
+    async def calculate_routes(
         self,
         start: Coordinate,
         end: Coordinate,
         max_alternatives: int = 3,
     ) -> list[Route]:
-        payload = self._request_osrm(start, end, alternatives=True)
+        payload = await self._request_osrm(start, end, alternatives=True)
         routes = payload.get("routes") or []
         if not routes:
             raise NoRouteFoundError("No route found")

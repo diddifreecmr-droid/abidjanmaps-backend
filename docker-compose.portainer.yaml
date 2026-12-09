@@ -44,6 +44,11 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mapuser}:${POSTGRES_PASSWORD:-mapdevpassword}@db:5432/${POSTGRES_DB:-mapdb}
       OSRM_BASE_URL: http://osrm:5000
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-osrm}
+      TRAFFIC_PROVIDER: ${TRAFFIC_PROVIDER:-none}
+      ALLOW_PROVIDER_OVERRIDE: ${ALLOW_PROVIDER_OVERRIDE:-false}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      GOOGLE_TIMEOUT_SECONDS: ${GOOGLE_TIMEOUT_SECONDS:-3}
       OSRM_USERNAME: ""
       OSRM_PASSWORD: ""
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-change-this-secret-before-deployment}
