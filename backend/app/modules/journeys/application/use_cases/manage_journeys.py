@@ -225,7 +225,7 @@ class JourneyService:
         *,
         insight_id: int,
         status: str,
-        reviewed_by: int,
+        reviewed_by: int | None,
         review_note: str | None = None,
     ) -> MapTraceInsight:
         if status not in {"validated", "rejected"}:

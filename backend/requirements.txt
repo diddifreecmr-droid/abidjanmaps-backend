@@ -6,6 +6,6 @@ asyncpg
 sqlalchemy[asyncio]
 geoalchemy2
 alembic
-PyJWT
+PyJWT[crypto]
 pwdlib[argon2]
 osmium

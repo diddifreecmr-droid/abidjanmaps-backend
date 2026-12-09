@@ -26,7 +26,10 @@ from app.modules.journeys.infrastructure.persistence.journey_repository import (
 from app.modules.journeys.presentation.api import get_journey_service
 from app.modules.local_enrichment.domain.entities.route_report import RouteReport
 from app.modules.users.domain.entities.user import User
-from app.modules.users.presentation.dependencies import get_current_user
+from app.modules.users.presentation.dependencies import (
+    get_current_user,
+    require_admin_or_identity_admin,
+)
 from app.shared.configuration.settings import settings
 
 
@@ -408,6 +411,7 @@ def test_map_traces_are_the_public_openapi_contract() -> None:
 def test_journey_collection_workflow() -> None:
     service = FakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
 
     start_response = client.post(
@@ -806,6 +810,7 @@ def test_diddigo_analyze_before_finish_returns_business_conflict(monkeypatch) ->
 def test_map_trace_insight_admin_workflow() -> None:
     service = FakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
 
     list_response = client.get("/api/v1/map-trace-insights?status=proposed")
@@ -830,6 +835,7 @@ def test_map_trace_insight_admin_workflow() -> None:
 def test_map_trace_insights_can_be_sorted_for_admin_review() -> None:
     service = QueueFakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
 
     response = client.get("/api/v1/map-trace-insights?sort=evidence&order=desc")
@@ -842,6 +848,7 @@ def test_map_trace_insights_can_be_sorted_for_admin_review() -> None:
 def test_map_trace_review_queue_prioritizes_strongest_proposed_insights() -> None:
     service = QueueFakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
 
     response = client.get("/api/v1/map-trace-insights/review-queue")
@@ -856,6 +863,7 @@ def test_map_trace_review_queue_prioritizes_strongest_proposed_insights() -> Non
 def test_map_trace_route_report_candidates_are_validated_and_strong_enough() -> None:
     service = QueueFakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
 
     response = client.get("/api/v1/map-trace-insights/route-report-candidates")
@@ -884,6 +892,7 @@ def test_validated_map_trace_insight_can_convert_to_route_report(monkeypatch) ->
 
     service = ConvertFakeJourneyService()
     app.dependency_overrides[get_current_user] = fake_admin_user
+    app.dependency_overrides[require_admin_or_identity_admin] = fake_admin_user
     app.dependency_overrides[get_journey_service] = lambda: service
     monkeypatch.setattr(
         journeys_api,
