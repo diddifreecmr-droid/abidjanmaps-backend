@@ -30,10 +30,11 @@ All code is under `backend/`. The repo root only holds compose files and docs.
 | `backend/app/modules/map_data/` | Roads, places, aliases, their history, geocoding search/autocomplete, taxonomies. |
 | `backend/app/modules/local_enrichment/` | Route reports (field signals) and their validate/reject workflow. |
 | `backend/app/modules/journeys/` | GPS traces ("map-traces"), positions, trace analysis, map-trace insights. Also the DiddiGo S2S trace endpoints. |
+| `backend/app/modules/zones/` | Zones (service areas, no-go, regions): PostGIS polygons, H3 cells, admin editing, point lookup. Source of truth for zones of the whole product. |
 | `backend/app/modules/users/` | Local accounts, login, HS256 JWT, role checks (`get_current_user`, `require_admin`). |
 | `backend/app/modules/integrations/presentation/auth.py` | Service-to-service (S2S) token check for DiddiGo. |
 | `backend/app/shared/` | Settings, DB session, logging, health endpoints, error catalog, exception handlers, `VehicleContext`. |
-| `backend/alembic/versions/` | 13 migration files (2026-07-24 to 2026-09-21). |
+| `backend/alembic/versions/` | 14 migration files (2026-07-24 to 2026-12-09). |
 | `backend/scripts/` | CLI helpers: `create_user.py`, `import_osm_base.py`, `seed_phase2.py`, `generate_service_token.py`, staging checks (`validate_staging.py`, `check_*.py`). |
 | `backend/tests/` | 18 test files, about 86 tests. One PostGIS integration test in `tests/integration/`. |
 | `docker-compose.yaml`, `docker-compose.override.yaml`, `docker-compose.portainer.yaml` | Local stack, dev override (reload + migrations), Portainer stack. |

@@ -8,6 +8,7 @@ from app.modules.map_data.presentation.roads_api import router as roads_router
 from app.modules.routing.presentation.proposal_api import router as route_proposals_router
 from app.modules.routing.presentation.route_api import router as route_router
 from app.modules.users.presentation.api import router as users_router
+from app.modules.zones.presentation.api import router as zones_router
 from app.shared.presentation.db_health_api import router as db_health_router
 from app.shared.presentation.error_catalog_api import router as error_catalog_router
 from app.shared.presentation.health_api import router as health_router
@@ -22,5 +23,6 @@ router.include_router(geocoding_router)
 router.include_router(roads_router)
 router.include_router(places_router)
 router.include_router(route_reports_router)
+router.include_router(zones_router)
 router.include_router(route_proposals_router)
 router.include_router(route_router)

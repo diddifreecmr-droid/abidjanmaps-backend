@@ -62,6 +62,22 @@ sont signes avec `AUTH_SECRET_KEY` et expirent apres `AUTH_TOKEN_EXPIRE_MINUTES`
 La cle de developpement doit etre remplacee par un secret aleatoire avant tout
 deploiement.
 
+## Zones
+
+Le module `zones` (domaine, application, infrastructure, presentation, comme les autres) est
+la source de verite des zones du produit: zones de service, zones interdites, regions.
+Une zone a un `slug` unique, un `type` (`service_area`, `no_go`, `region`), des `services`
+(`diddigo`, `diddisend`, `diddifood` ou `all`), une geometrie MultiPolygon (PostGIS, index
+GiST), `active` et `version` (qui monte quand la geometrie, le type ou les services changent
+vraiment). `zone_cells` garde les cellules H3 de resolution 9 qui couvrent chaque zone
+(reconstruites a chaque changement de geometrie; une zone plus petite qu'une cellule garde la
+cellule de son premier sommet); elles serviront aux cumuls de la carte de chaleur. Les
+ecritures passent par `require_admin_or_identity_admin`; les lectures et la recherche de zone
+par point (`/zones/lookup`, jusqu'a 100 points) acceptent un jeton service avec le scope
+`diddimap:zones:read` ou un admin. Un polygone non valide (auto-intersection) est refuse avec
+la raison donnee par PostGIS. La boite `COVERAGE_*` reste en place: la remplacer par des
+zones `service_area` change le comportement de `409 out_of_coverage` et aura son propre
+ticket. Import: `python -m scripts.import_zones fichier.geojson [--dry-run]`.
 ## Fournisseurs de routage
 
 Le moteur d'itineraire (`RoutingEngine`) et l'estimateur de trafic (`TrafficEstimator`) sont
