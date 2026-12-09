@@ -20,6 +20,11 @@ from app.modules.map_data.infrastructure.persistence.models import (
     RoadORM,
 )
 from app.modules.users.infrastructure.persistence.models import UserORM
+from app.modules.zones.infrastructure.persistence.models import (
+    ZoneCellORM,
+    ZoneHistoryORM,
+    ZoneORM,
+)
 from app.shared.infrastructure.persistence.base import Base
 
 
@@ -40,6 +45,9 @@ def test_module_owned_models_share_one_metadata_registry() -> None:
         "route_report_history",
         "route_reports",
         "users",
+        "zone_cells",
+        "zone_history",
+        "zones",
     }
 
 
@@ -49,6 +57,10 @@ def test_orm_models_are_owned_by_their_business_modules() -> None:
     assert RouteReportORM.__module__.startswith("app.modules.local_enrichment.")
     assert RouteReportHistoryORM.__module__.startswith("app.modules.local_enrichment.")
     assert UserORM.__module__.startswith("app.modules.users.")
+    assert all(
+        model.__module__.startswith("app.modules.zones.")
+        for model in (ZoneORM, ZoneHistoryORM, ZoneCellORM)
+    )
     assert JourneyORM.__module__.startswith("app.modules.journeys.")
     assert JourneyPositionORM.__module__.startswith("app.modules.journeys.")
     assert JourneyAnalysisORM.__module__.startswith("app.modules.journeys.")

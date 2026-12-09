@@ -18,6 +18,7 @@ from app.modules.local_enrichment.infrastructure.persistence import models as en
 from app.modules.journeys.infrastructure.persistence import models as journey_models
 from app.modules.map_data.infrastructure.persistence import models as map_data_models
 from app.modules.users.infrastructure.persistence import models as user_models
+from app.modules.zones.infrastructure.persistence import models as zone_models
 from app.shared.configuration.settings import settings
 from app.shared.infrastructure.persistence.base import Base
 
