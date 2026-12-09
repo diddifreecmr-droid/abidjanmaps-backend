@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.bootstrap.api import router as api_router
 from app.core.observability import setup_observability, shutdown_observability
 from app.core.response_time import ResponseTimeMiddleware
+from app.modules.routing.infrastructure.provider_factory import validate_provider_settings
 from app.shared.configuration.settings import settings
 from app.shared.presentation.exception_handlers import register_exception_handlers
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    validate_provider_settings()
     app = FastAPI(
         title="AbidjanMaps Routing Service",
         version="1.0.0",
