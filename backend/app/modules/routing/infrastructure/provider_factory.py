@@ -13,6 +13,7 @@ from app.modules.routing.infrastructure.google.routes_client import GoogleRoutes
 from app.modules.routing.infrastructure.google.routing_engine import GoogleRoutingEngine
 from app.modules.routing.infrastructure.google.traffic_estimator import GoogleTrafficEstimator
 from app.modules.routing.infrastructure.osrm.engine import OSRMRoutingEngine
+from app.modules.routing.infrastructure.traffic_cache import with_cache
 from app.shared.configuration.settings import Settings, settings as default_settings
 
 
@@ -24,7 +25,7 @@ ROUTING_ENGINES: dict[str, Callable[[], RoutingEngine]] = {
 # `none` means: no traffic estimator, the traffic time is simply not given.
 TRAFFIC_ESTIMATORS: dict[str, Callable[[], TrafficEstimator] | None] = {
     "none": None,
-    "google": lambda: GoogleTrafficEstimator(GoogleRoutesClient.from_settings()),
+    "google": lambda: with_cache(GoogleTrafficEstimator(GoogleRoutesClient.from_settings()), "google"),
 }
 
 
