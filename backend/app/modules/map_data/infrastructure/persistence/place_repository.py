@@ -10,6 +10,10 @@ from app.modules.map_data.infrastructure.persistence.mappers import (
     point_to_wkt,
 )
 from app.modules.map_data.infrastructure.persistence.models import PlaceHistoryORM, PlaceORM
+from app.modules.map_data.infrastructure.persistence.text_search import (
+    contains_ignoring_accents,
+    fold,
+)
 
 
 class SQLAlchemyPlaceRepository(PlaceRepository):
@@ -148,7 +152,6 @@ class SQLAlchemyPlaceRepository(PlaceRepository):
         bias_lat: float | None = None,
         bias_lng: float | None = None,
     ) -> list[PlaceORM]:
-        like_query = f"%{query}%"
         order_by = [PlaceORM.id.desc()]
         if bias_lat is not None and bias_lng is not None:
             bias_point = func.ST_SetSRID(func.ST_MakePoint(bias_lng, bias_lat), 4326)
@@ -156,7 +159,7 @@ class SQLAlchemyPlaceRepository(PlaceRepository):
 
         statement = (
             select(PlaceORM)
-            .where(PlaceORM.name.ilike(like_query))
+            .where(contains_ignoring_accents(PlaceORM.name, query))
             .order_by(*order_by)
         )
         if limit is not None:
@@ -168,7 +171,7 @@ class SQLAlchemyPlaceRepository(PlaceRepository):
 
         statement = (
             select(PlaceORM)
-            .where(PlaceORM.vernacular_name.ilike(like_query))
+            .where(contains_ignoring_accents(PlaceORM.vernacular_name, query))
             .order_by(*order_by)
         )
         if limit is not None:
@@ -180,12 +183,12 @@ class SQLAlchemyPlaceRepository(PlaceRepository):
 
         result = await self.session.execute(select(PlaceORM).order_by(PlaceORM.id.desc()))
         all_places = list(result.scalars().all())
-        normalized = query.lower()
+        normalized = fold(query)
         return [
             place
             for place in all_places
-            if normalized in (place.vernacular_name or "").lower()
-            or any(alias.lower().find(normalized) >= 0 for alias in place.aliases)
+            if normalized in fold(place.vernacular_name or "")
+            or any(normalized in fold(alias) for alias in place.aliases)
         ][:limit]
 
     async def set_validation_status(
