@@ -4,10 +4,13 @@ This is composition code: use cases receive the adapter, they never pick it.
 A provider name that is not registered is a startup error, never a silent fallback.
 """
 
+import logging
 from collections.abc import Callable
 
 from app.modules.routing.application.ports.routing_engine import RoutingEngine
 from app.modules.routing.application.ports.traffic_estimator import TrafficEstimator
+from app.modules.routing.infrastructure.google.routes_client import GoogleRoutesClient
+from app.modules.routing.infrastructure.google.traffic_estimator import GoogleTrafficEstimator
 from app.modules.routing.infrastructure.osrm.engine import OSRMRoutingEngine
 from app.shared.configuration.settings import Settings, settings as default_settings
 
@@ -19,7 +22,11 @@ ROUTING_ENGINES: dict[str, Callable[[], RoutingEngine]] = {
 # `none` means: no traffic estimator, the traffic time is simply not given.
 TRAFFIC_ESTIMATORS: dict[str, Callable[[], TrafficEstimator] | None] = {
     "none": None,
+    "google": lambda: GoogleTrafficEstimator(GoogleRoutesClient.from_settings()),
 }
+
+
+logger = logging.getLogger("abidjanmaps.providers")
 
 
 class UnknownProviderError(ValueError):
@@ -46,6 +53,18 @@ def build_traffic_estimator(provider: str | None = None) -> TrafficEstimator | N
         raise _unknown("traffic", name, list(TRAFFIC_ESTIMATORS))
     factory = TRAFFIC_ESTIMATORS[name]
     return factory() if factory is not None else None
+
+
+def choose_traffic_provider(requested: str | None, current: Settings | None = None) -> str:
+    """The request value only counts when ALLOW_PROVIDER_OVERRIDE is on; else the settings win."""
+    current = current or default_settings
+    if requested and current.allow_provider_override:
+        logger.info("traffic provider=%s source=request", requested.strip().lower())
+        return requested.strip().lower()
+    if requested:
+        logger.info("traffic provider request value ignored (override not allowed)")
+    logger.info("traffic provider=%s source=settings", current.traffic_provider)
+    return current.traffic_provider
 
 
 def validate_provider_settings(current: Settings | None = None) -> None:

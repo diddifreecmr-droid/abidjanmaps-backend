@@ -73,6 +73,20 @@ requete; il n'est pas encore utilise. Les cas d'usage recoivent l'adaptateur, il
 choisissent pas. Les deux ports sont `async` (norme 9.17); l'adaptateur OSRM utilise
 `httpx.AsyncClient`.
 
+## Temps avec trafic
+
+`POST /route` accepte `traffic: true` (defaut `false`). Apres le calcul de l'itineraire
+(OSRM, inchange), `EstimateTraffic` interroge le port `TrafficEstimator`; l'adaptateur
+`google` (`infrastructure/google/`, Routes API `computeRoutes`, `TRAFFIC_AWARE`, champ
+`routes.duration` seulement) donne `traffic_duration_s`. La reponse garde `route.duration_s`
+(temps normal) et ajoute `traffic_duration_s` (ou `null`) et `traffic_status`
+(`not_requested`, `ok`, `unavailable`). Une panne de Google, un quota, un delai depasse
+(`GOOGLE_TIMEOUT_SECONDS`) ou un profil sans mode Google (`motorcycle`, non verifie) donnent
+`unavailable`; le devis n'echoue jamais. `traffic_provider` dans la requete n'est pris en
+compte que si `ALLOW_PROVIDER_OVERRIDE=true`; un nom inconnu donne 422 `unknown_provider`.
+La cle `GOOGLE_MAPS_API_KEY` voyage dans un en-tete, jamais dans l'URL ni les logs. Le prix
+n'utilise pas le temps avec trafic.
+
 ## Correlation des requetes
 
 `app/core/observability/` (copie du squelette de service, norme section 10) lit ou cree
