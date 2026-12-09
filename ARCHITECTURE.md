@@ -1,6 +1,7 @@
 # Architecture — abidjanmaps-backend
 
 > Inside view of this module. Read this before touching code.
+> Last checked against code: 2026-12-09 (branch feat/184-request-correlation). Anything not checked is marked "not verified".
 > Last checked against code: 2026-11-24 (commit 0235474). Anything not checked is marked "not verified".
 
 ## 1. Purpose

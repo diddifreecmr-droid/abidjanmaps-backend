@@ -6,10 +6,10 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
-from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
 from app.shared.configuration.settings import settings
+from app.shared.infrastructure.jwks_client import CorrelatedJWKClient
 
 
 service_bearer_scheme = HTTPBearer(auto_error=False)
@@ -68,7 +68,7 @@ def decode_identity_service_token(
     if not settings.identity_jwks_url:
         raise _service_auth_error()
     try:
-        signing_key = PyJWKClient(
+        signing_key = CorrelatedJWKClient(
             settings.identity_jwks_url,
             cache_keys=True,
             lifespan=3600,

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.routing.application.dto import RouteRequestDTO
@@ -39,7 +39,6 @@ def get_route_enrichment_service(session: AsyncSession = Depends(get_async_sessi
 
 @router.post("/routes/proposals", response_model=RouteProposalResponseSchema)
 async def calculate_route_proposals(
-    request: Request,
     payload: RouteRequestSchema,
     enrichment_service: RouteEnrichmentService = Depends(get_route_enrichment_service),
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
@@ -53,7 +52,6 @@ async def calculate_route_proposals(
     )
     proposals = use_case.execute_with_alternatives(
         request_dto,
-        request_id=getattr(request.state, "request_id", None),
         max_alternatives=3,
     )
     scoring_service = RouteScoringService()
@@ -135,7 +133,6 @@ async def calculate_route_proposals(
 
 @router.post("/routes/proposals/detail", response_model=RouteProposalDetailResponseSchema)
 async def calculate_route_proposals_detail(
-    request: Request,
     payload: RouteRequestSchema,
     enrichment_service: RouteEnrichmentService = Depends(get_route_enrichment_service),
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
@@ -149,7 +146,6 @@ async def calculate_route_proposals_detail(
     )
     proposals = use_case.execute_with_alternatives(
         request_dto,
-        request_id=getattr(request.state, "request_id", None),
         max_alternatives=3,
     )
     scoring_service = RouteScoringService()

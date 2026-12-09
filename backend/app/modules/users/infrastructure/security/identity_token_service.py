@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 
 import jwt
-from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
 from app.shared.configuration.settings import settings
+from app.shared.infrastructure.jwks_client import CorrelatedJWKClient
 
 
 IDENTITY_ADMIN_ROLE = "admin"
 _REQUIRED_CLAIMS = ["exp", "iat", "sub", "iss", "role"]
 
-_jwk_client: PyJWKClient | None = None
+_jwk_client: CorrelatedJWKClient | None = None
 _jwk_client_url: str | None = None
 
 
@@ -19,11 +19,11 @@ class IdentityAdminClaims:
     subject: str
 
 
-def _get_jwk_client(jwks_url: str) -> PyJWKClient:
+def _get_jwk_client(jwks_url: str) -> CorrelatedJWKClient:
     # One client per URL so the key cache is reused between requests.
     global _jwk_client, _jwk_client_url
     if _jwk_client is None or _jwk_client_url != jwks_url:
-        _jwk_client = PyJWKClient(jwks_url, cache_keys=True, lifespan=3600)
+        _jwk_client = CorrelatedJWKClient(jwks_url, cache_keys=True, lifespan=3600)
         _jwk_client_url = jwks_url
     return _jwk_client
 

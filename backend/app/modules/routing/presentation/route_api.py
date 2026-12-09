@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from app.modules.routing.application.dto import RouteRequestDTO
 from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
@@ -26,7 +26,6 @@ def get_calculate_route_use_case() -> CalculateRoute:
 
 @router.post("/route", response_model=RouteResponseSchema)
 def calculate_route(
-    request: Request,
     payload: RouteRequestSchema,
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
 ) -> RouteResponseSchema:
@@ -37,7 +36,7 @@ def calculate_route(
         end_lng=payload.end.lng,
         profile=payload.profile,
     )
-    route, price = use_case.execute(request_dto, request_id=getattr(request.state, "request_id", None))
+    route, price = use_case.execute(request_dto)
     return RouteResponseSchema(
         status="ok",
         route=RouteSchema(

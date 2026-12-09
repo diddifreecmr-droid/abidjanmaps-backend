@@ -62,6 +62,18 @@ sont signes avec `AUTH_SECRET_KEY` et expirent apres `AUTH_TOKEN_EXPIRE_MINUTES`
 La cle de developpement doit etre remplacee par un secret aleatoire avant tout
 deploiement.
 
+## Correlation des requetes
+
+`app/core/observability/` (copie du squelette de service, norme section 10) lit ou cree
+`X-Request-ID` (regex `[A-Za-z0-9._-]{1,128}`, alias `X-Correlation-ID` seulement si
+l'id est absent), le garde dans un ContextVar, le renvoie sur toute reponse (500 compris),
+ecrit une ligne d'acces JSON par requete (`http.request.completed` / `.failed`) et lit
+`traceparent`. Les appels httpx sortants (OSRM) envoient `X-Request-ID` (hook global,
+D9: tous les hotes). `CorrelatedJWKClient` fait de meme pour la recuperation JWKS.
+Les couches domaine et application ne connaissent plus `request_id`. Traces OTLP actives
+seulement si `OTEL_EXPORTER_OTLP_ENDPOINT` est defini. Uvicorn tourne avec
+`--no-access-log`. `X-Response-Time-Ms` est garde (`app/core/response_time.py`).
+
 ## Recherche sans accents
 
 Les recherches de lieux (nom, nom vernaculaire, alias) et de routes (nom) ignorent la

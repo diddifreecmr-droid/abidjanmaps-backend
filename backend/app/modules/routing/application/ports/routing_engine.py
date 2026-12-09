@@ -11,6 +11,5 @@ class RoutingEngine(ABC):
         start: Coordinate,
         end: Coordinate,
         profile: str,
-        request_id: str | None = None,
     ) -> Route:
         raise NotImplementedError

@@ -414,7 +414,7 @@ async def start_diddigo_trace(
         )
     )
     logger.info(
-        "diddigo trace started trace_id=%s source_ride_id=%s source_client_id=%s",
+        "diddigo trace started map_trace_id=%s source_ride_id=%s source_client_id=%s",
         journey.id,
         journey.source_ride_id,
         journey.source_client_id,
@@ -505,7 +505,7 @@ async def add_diddigo_trace_positions(
             "Map trace is not accepting positions",
         ) from exc
     logger.info(
-        "diddigo trace positions accepted trace_id=%s source_ride_id=%s count=%s",
+        "diddigo trace positions accepted map_trace_id=%s source_ride_id=%s count=%s",
         trace_id,
         detail.journey.source_ride_id,
         len(positions),
@@ -566,7 +566,7 @@ async def finish_diddigo_trace(
             "Map trace cannot be finished because it is not started",
         ) from exc
     logger.info(
-        "diddigo trace finished trace_id=%s source_ride_id=%s status=%s positions_count=%s",
+        "diddigo trace finished map_trace_id=%s source_ride_id=%s status=%s positions_count=%s",
         trace_id,
         detail.journey.source_ride_id,
         journey.status,
@@ -639,7 +639,7 @@ async def analyze_diddigo_trace(
             "Map trace must be finished before analysis",
         ) from exc
     logger.info(
-        "diddigo trace analyzed trace_id=%s source_ride_id=%s recommendation=%s "
+        "diddigo trace analyzed map_trace_id=%s source_ride_id=%s recommendation=%s "
         "quality_label=%s points_count=%s usable_points_count=%s",
         trace_id,
         detail.journey.source_ride_id,
