@@ -136,3 +136,29 @@ def test_a_zone_error_does_not_break_the_answer(client):
 )
 def test_bad_parameters_are_refused(client, params):
     assert client.get(URL, params=params).status_code == 422
+
+
+def test_address_is_built_from_landmark_street_and_commune(client):
+    FakePlaces.items = [_place(1, "Cathédrale Saint Paul", 8.7)]
+    FakeRoads.items = [(SimpleNamespace(id=9, name="Avenue Jean-Paul II"), 97.7)]
+    FakeZones.answer = [SimpleNamespace(slug="abidjan-plateau", name="Plateau", type="region")]
+
+    address = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()["address"]
+
+    assert address["formatted"] == "Près de Cathédrale Saint Paul, Avenue Jean-Paul II, Plateau"
+    assert address["street"] == "Avenue Jean-Paul II" and address["street_distance_m"] == 97.7
+    assert address["landmark"] == "Cathédrale Saint Paul" and address["commune"] == "Plateau"
+    assert address["house_number"] is None and address["precision"] == "street"
+
+
+def test_address_precision_goes_down_with_the_data(client):
+    FakeZones.answer = [SimpleNamespace(slug="abidjan-plateau", name="Plateau", type="region")]
+    assert client.get(URL, params={"lat": 5.3, "lng": -4.0}).json()["address"]["precision"] == "zone"
+    assert client.get(URL, params={"lat": 5.3, "lng": -4.0}).json()["address"]["formatted"] == "Plateau"
+
+    FakeZones.answer = []
+    address = client.get(URL, params={"lat": 5.3, "lng": -4.0}).json()["address"]
+    assert address["precision"] == "none" and address["formatted"] is None
+
+    FakePlaces.items = [_place(1, "Marché", 5.0)]
+    assert client.get(URL, params={"lat": 5.3, "lng": -4.0}).json()["address"]["precision"] == "landmark"

@@ -26,6 +26,31 @@ router = APIRouter(tags=["geocoding"])
 PUBLIC_ZONE_TYPES = ["region"]
 
 
+def build_address(
+    places: list[dict], road: dict | None, zones: list[dict]
+) -> dict:
+    """One readable address from what the database holds.
+
+    The database has no house numbers, so the address is: nearest landmark, nearest street,
+    commune. `precision` says how good it is: street, landmark, zone or none.
+    """
+    street = road["name"] if road else None
+    landmark = places[0]["name"] if places else None
+    commune = zones[0]["name"] if zones else None
+    parts = [f"Près de {landmark}" if landmark else None, street, commune]
+    precision = "street" if street else "landmark" if landmark else "zone" if commune else "none"
+    return {
+        "formatted": ", ".join(part for part in parts if part) or None,
+        "house_number": None,  # not in the data yet (ticket 386)
+        "street": street,
+        "street_distance_m": road["distance_m"] if road else None,
+        "landmark": landmark,
+        "landmark_distance_m": places[0]["distance_m"] if places else None,
+        "commune": commune,
+        "precision": precision,
+    }
+
+
 @router.get("/geocoding/reverse")
 async def reverse_geocoding(
     lat: float = Query(ge=-90, le=90),
@@ -73,10 +98,12 @@ async def reverse_geocoding(
     except ZoneError:
         zones = []
 
+    zone_items = [{"slug": zone.slug, "name": zone.name, "type": zone.type} for zone in zones]
     return {
         "status": "ok",
         "query": {"lat": lat, "lng": lng, "radius_m": radius_m},
+        "address": build_address(place_items, road_item, zone_items),
         "places": place_items,
         "road": road_item,
-        "zones": [{"slug": zone.slug, "name": zone.name, "type": zone.type} for zone in zones],
+        "zones": zone_items,
     }
