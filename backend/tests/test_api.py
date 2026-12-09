@@ -74,7 +74,7 @@ def test_french_motorcycle_alias_is_normalized() -> None:
 
 
 class FakeRoutingEngine:
-    def calculate_route(self, start: Coordinate, end: Coordinate, profile: str, request_id: str | None = None) -> Route:
+    def calculate_route(self, start: Coordinate, end: Coordinate, profile: str) -> Route:
         return Route(
             geometry={"type": "LineString", "coordinates": [[-4.02003, 5.3329], [-3.97754, 5.33892]]},
             distance_m=1450,

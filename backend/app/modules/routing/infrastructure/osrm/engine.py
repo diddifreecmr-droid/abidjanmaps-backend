@@ -30,7 +30,6 @@ class OSRMRoutingEngine(RoutingEngine):
         self,
         start: Coordinate,
         end: Coordinate,
-        request_id: str | None = None,
         alternatives: bool = False,
     ) -> dict:
         osrm_profile = settings.osrm_profile
@@ -49,7 +48,6 @@ class OSRMRoutingEngine(RoutingEngine):
             osrm_profile,
             "enabled" if auth else "disabled",
             alternatives,
-            extra={"request_id": request_id or "-"},
         )
         try:
             response = httpx.get(
@@ -59,10 +57,10 @@ class OSRMRoutingEngine(RoutingEngine):
                 auth=auth,
             )
         except httpx.TimeoutException as exc:
-            logger.error("osrm timeout after %.2fms", (time.perf_counter() - started_at) * 1000, extra={"request_id": request_id or "-"})
+            logger.error("osrm timeout after %.2fms", (time.perf_counter() - started_at) * 1000)
             raise RoutingTimeoutError("OSRM timed out") from exc
         except httpx.RequestError as exc:
-            logger.error("osrm request error: %s", exc, extra={"request_id": request_id or "-"})
+            logger.error("osrm request error: %s", exc)
             raise RoutingEngineUnavailableError("OSRM unavailable") from exc
 
         elapsed_ms = (time.perf_counter() - started_at) * 1000
@@ -70,7 +68,6 @@ class OSRMRoutingEngine(RoutingEngine):
             "osrm response status=%s duration=%.2fms",
             response.status_code,
             elapsed_ms,
-            extra={"request_id": request_id or "-"},
         )
 
         if response.status_code in (401, 403):
@@ -90,9 +87,8 @@ class OSRMRoutingEngine(RoutingEngine):
         start: Coordinate,
         end: Coordinate,
         profile: str,
-        request_id: str | None = None,
     ) -> Route:
-        payload = self._request_osrm(start, end, request_id=request_id, alternatives=False)
+        payload = self._request_osrm(start, end, alternatives=False)
         routes = payload.get("routes") or []
         if not routes:
             raise NoRouteFoundError("No route found")
@@ -115,10 +111,9 @@ class OSRMRoutingEngine(RoutingEngine):
         self,
         start: Coordinate,
         end: Coordinate,
-        request_id: str | None = None,
         max_alternatives: int = 3,
     ) -> list[Route]:
-        payload = self._request_osrm(start, end, request_id=request_id, alternatives=True)
+        payload = self._request_osrm(start, end, alternatives=True)
         routes = payload.get("routes") or []
         if not routes:
             raise NoRouteFoundError("No route found")

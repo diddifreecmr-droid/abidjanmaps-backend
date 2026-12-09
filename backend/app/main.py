@@ -1,25 +1,34 @@
-import logging
-import time
-import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.requests import Request
 
 from app.bootstrap.api import router as api_router
+from app.core.observability import setup_observability, shutdown_observability
+from app.core.response_time import ResponseTimeMiddleware
+from app.shared.configuration.settings import settings
 from app.shared.presentation.exception_handlers import register_exception_handlers
-from app.shared.infrastructure.logging import configure_logging
 
 
-logger = logging.getLogger("abidjanmaps.api")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    shutdown_observability()
 
 
 def create_app() -> FastAPI:
-    configure_logging()
     app = FastAPI(
         title="AbidjanMaps Routing Service",
         version="1.0.0",
         description="Backend V1 for route calculation, pricing, and coverage validation.",
+        lifespan=lifespan,
+    )
+    setup_observability(
+        app,
+        service_name="abidjanmaps-backend",
+        environment=settings.environment,
+        version=settings.app_version,
+        log_level=settings.log_level,
     )
 
     app.add_middleware(
@@ -41,29 +50,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    @app.middleware("http")
-    async def request_logging_middleware(request: Request, call_next):
-        request_id = request.headers.get("X-Request-Id", str(uuid.uuid4()))
-        request.state.request_id = request_id
-        start_time = time.perf_counter()
-        response = None
-        try:
-            response = await call_next(request)
-        finally:
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.info(
-                "%s %s completed in %.2fms",
-                request.method,
-                request.url.path,
-                duration_ms,
-                extra={"request_id": request_id},
-            )
-        if response is None:
-            raise RuntimeError("Request processing failed before response creation")
-        response.headers["X-Request-Id"] = request_id
-        response.headers["X-Response-Time-Ms"] = f"{duration_ms:.2f}"
-        return response
+    app.add_middleware(ResponseTimeMiddleware)
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api/v1")

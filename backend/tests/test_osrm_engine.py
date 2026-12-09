@@ -34,7 +34,6 @@ def test_osrm_engine_parses_valid_response(monkeypatch) -> None:
         Coordinate(lat=5.3329, lng=-4.02003),
         Coordinate(lat=5.33892, lng=-3.97754),
         profile="car",
-        request_id="abc",
     )
 
     assert route.distance_m == 1450

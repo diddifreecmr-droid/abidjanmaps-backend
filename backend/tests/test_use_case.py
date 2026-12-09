@@ -8,16 +8,15 @@ from app.shared.configuration.settings import settings
 
 class FakeRoutingEngine:
     def __init__(self) -> None:
-        self.calls: list[tuple[Coordinate, Coordinate, str, str | None]] = []
+        self.calls: list[tuple[Coordinate, Coordinate, str]] = []
 
     def calculate_route(
         self,
         start: Coordinate,
         end: Coordinate,
         profile: str,
-        request_id: str | None = None,
     ) -> Route:
-        self.calls.append((start, end, profile, request_id))
+        self.calls.append((start, end, profile))
         return Route(
             geometry={"type": "LineString", "coordinates": [[-4.0, 5.3], [-3.9, 5.4]]},
             distance_m=1200,
@@ -51,9 +50,9 @@ def test_calculate_route_success() -> None:
         profile=settings.allowed_profile,
     )
 
-    route, price = use_case.execute(request, request_id="test-request")
+    route, price = use_case.execute(request)
 
     assert route.distance_m == 1200
     assert route.duration_s == 300
     assert price.amount == 1000
-    assert engine.calls[0][3] == "test-request"
+    assert len(engine.calls) == 1

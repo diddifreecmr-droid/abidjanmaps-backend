@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "AbidjanMaps Routing Service"
     app_version: str = "1.0.0"
+    environment: str = "development"
+    log_level: str = "INFO"
     osrm_base_url: str = "http://osrm.alphamotors-cameroun.fyi"
     osrm_username: str | None = None
     osrm_password: str | None = None

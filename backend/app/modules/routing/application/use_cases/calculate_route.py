@@ -21,21 +21,20 @@ class CalculateRoute:
         self.pricing_service = pricing_service
         self.coverage_service = coverage_service
 
-    def execute(self, request: RouteRequestDTO, request_id: str | None = None) -> tuple[Route, Price]:
+    def execute(self, request: RouteRequestDTO) -> tuple[Route, Price]:
         if request.profile not in VEHICLE_PROFILES:
             raise InvalidProfileError("Unsupported profile")
         start = Coordinate(lat=request.start_lat, lng=request.start_lng)
         end = Coordinate(lat=request.end_lat, lng=request.end_lng)
         if not self.coverage_service.is_covered(start) or not self.coverage_service.is_covered(end):
             raise OutOfCoverageError("Out of coverage")
-        route = self.routing_engine.calculate_route(start, end, request.profile, request_id=request_id)
+        route = self.routing_engine.calculate_route(start, end, request.profile)
         price = self.pricing_service.calculate_price(route.distance_m, route.duration_s, request.profile)
         return route, price
 
     def execute_with_alternatives(
         self,
         request: RouteRequestDTO,
-        request_id: str | None = None,
         max_alternatives: int = 3,
     ) -> list[tuple[Route, Price]]:
         if request.profile not in VEHICLE_PROFILES:
@@ -45,7 +44,7 @@ class CalculateRoute:
         if not self.coverage_service.is_covered(start) or not self.coverage_service.is_covered(end):
             raise OutOfCoverageError("Out of coverage")
 
-        routes = self.routing_engine.calculate_routes(start, end, request_id=request_id, max_alternatives=max_alternatives)
+        routes = self.routing_engine.calculate_routes(start, end, max_alternatives=max_alternatives)
         return [
             (
                 route,
