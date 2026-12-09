@@ -10,6 +10,9 @@ from app.modules.map_data.infrastructure.persistence.mappers import (
     road_to_orm,
 )
 from app.modules.map_data.infrastructure.persistence.models import RoadHistoryORM, RoadORM
+from app.modules.map_data.infrastructure.persistence.text_search import (
+    contains_ignoring_accents,
+)
 
 
 class SQLAlchemyRoadRepository(RoadRepository):
@@ -73,7 +76,6 @@ class SQLAlchemyRoadRepository(RoadRepository):
         bias_lat: float | None = None,
         bias_lng: float | None = None,
     ) -> list[RoadORM]:
-        like_query = f"%{query}%"
         order_by = [RoadORM.id.desc()]
         if bias_lat is not None and bias_lng is not None:
             bias_point = func.ST_SetSRID(func.ST_MakePoint(bias_lng, bias_lat), 4326)
@@ -81,7 +83,7 @@ class SQLAlchemyRoadRepository(RoadRepository):
 
         result = await self.session.execute(
             select(RoadORM)
-            .where(RoadORM.name.ilike(like_query))
+            .where(contains_ignoring_accents(RoadORM.name, query))
             .order_by(*order_by)
             .limit(limit)
         )

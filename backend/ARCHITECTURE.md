@@ -55,6 +55,15 @@ sont signes avec `AUTH_SECRET_KEY` et expirent apres `AUTH_TOKEN_EXPIRE_MINUTES`
 La cle de developpement doit etre remplacee par un secret aleatoire avant tout
 deploiement.
 
+## Recherche sans accents
+
+Les recherches de lieux (nom, nom vernaculaire, alias) et de routes (nom) ignorent la
+casse et les accents: `lycee` = `lycée` = `LYCÉE`. La comparaison utilise
+`immutable_unaccent(lower(colonne)) LIKE immutable_unaccent(lower('%q%'))`
+(`map_data/infrastructure/persistence/text_search.py`). La migration `20261209_0013`
+cree l'extension `unaccent`, la fonction `immutable_unaccent` et trois index GIN trigram
+sur cette expression. Un index `ILIKE` classique ne serait pas utilise.
+
 ## Publication des enrichissements
 
 Toute nouvelle route, tout nouveau lieu et tout nouveau signalement public est cree avec
