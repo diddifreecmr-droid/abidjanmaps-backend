@@ -1,4 +1,7 @@
+import ast
 from pathlib import Path
+
+import pytest
 
 from app.modules.journeys.infrastructure.persistence.models import (
     JourneyAnalysisORM,
@@ -100,3 +103,93 @@ def test_search_indexes_migration_keeps_trigram_and_spatial_indexes() -> None:
     ):
         assert index_name in source
     assert source.count('postgresql_using="gist"') == 3
+
+
+# --- Architecture guard (standard section 9, ticket 157) ---
+# Static checks: they read files only, no Postgres, Redis or network.
+# Known violations live in tests/architecture_baseline.txt (one "rule file" per line).
+# A new violation fails the test. A baseline line that is no longer a violation fails it too.
+
+BASELINE_FILE = Path(__file__).resolve().parent / "architecture_baseline.txt"
+MAX_FILE_LINES = 800
+FRAMEWORK_ROOTS = {
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "geoalchemy2",
+    "asyncpg",
+    "redis",
+    "httpx",
+    "requests",
+    "pydantic_settings",
+}
+SETTINGS_MODULE = "app.shared.configuration"
+
+
+def _layer(path: Path) -> tuple[str | None, str | None]:
+    """Return (module name or None for shared, layer name) for a file under app/."""
+    parts = path.relative_to(APP_ROOT).parts
+    if len(parts) >= 3 and parts[0] == "modules":
+        return parts[1], parts[2]
+    if len(parts) >= 2 and parts[0] == "shared":
+        return None, parts[1]
+    return None, None
+
+
+def _imports(source: str) -> list[str]:
+    names: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.append(node.module)
+    return names
+
+
+def collect_violations() -> set[str]:
+    violations: set[str] = set()
+    for path in sorted(APP_ROOT.rglob("*.py")):
+        rel = path.relative_to(BACKEND_ROOT).as_posix()
+        module, layer = _layer(path)
+        source = path.read_text(encoding="utf-8")
+        if len(source.splitlines()) > MAX_FILE_LINES:
+            violations.add(f"file-over-800-lines {rel}")
+        for name in _imports(source):
+            parts = name.split(".")
+            if layer in {"domain", "application"} and (
+                parts[0] in FRAMEWORK_ROOTS or name.startswith(SETTINGS_MODULE)
+            ):
+                violations.add(f"domain-application-imports-framework-or-settings {rel}")
+            if layer == "application" and "infrastructure" in parts:
+                violations.add(f"application-imports-infrastructure {rel}")
+            if (
+                layer == "presentation"
+                and module is not None
+                and len(parts) >= 4
+                and parts[:2] == ["app", "modules"]
+                and parts[2] != module
+                and parts[3] == "infrastructure"
+            ):
+                violations.add(f"presentation-imports-other-module-infrastructure {rel}")
+    return violations
+
+
+def _read_baseline() -> set[str]:
+    lines = BASELINE_FILE.read_text(encoding="utf-8").splitlines()
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+@pytest.mark.unit
+def test_no_new_architecture_violation() -> None:
+    new = collect_violations() - _read_baseline()
+    assert not new, "New violations (fix the code, do not grow the baseline):\n" + "\n".join(
+        sorted(new)
+    )
+
+
+@pytest.mark.unit
+def test_architecture_baseline_has_no_stale_line() -> None:
+    stale = _read_baseline() - collect_violations()
+    assert not stale, "No longer violations, remove from architecture_baseline.txt:\n" + "\n".join(
+        sorted(stale)
+    )
