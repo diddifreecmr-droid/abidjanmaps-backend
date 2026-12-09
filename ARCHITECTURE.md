@@ -2,6 +2,7 @@
 
 > Inside view of this module. Read this before touching code.
 > Last checked against code: 2026-12-09 (branch feat/184-request-correlation). Anything not checked is marked "not verified".
+> Last checked against code: 2026-11-24 (commit 0235474). Anything not checked is marked "not verified".
 
 ## 1. Purpose
 DiddiMap (AbidjanMaps) is the map and routing service of DiddiFree. It computes routes with OSRM, returns a simple XOF price estimate, searches local places and roads in PostGIS, scores route alternatives with local data (roads, route reports), and collects GPS traces ("map-traces") to produce map insights.
@@ -31,8 +32,7 @@ All code is under `backend/`. The repo root only holds compose files and docs.
 | `backend/app/modules/journeys/` | GPS traces ("map-traces"), positions, trace analysis, map-trace insights. Also the DiddiGo S2S trace endpoints. |
 | `backend/app/modules/users/` | Local accounts, login, HS256 JWT, role checks (`get_current_user`, `require_admin`). |
 | `backend/app/modules/integrations/presentation/auth.py` | Service-to-service (S2S) token check for DiddiGo. |
-| `backend/app/core/` | Request correlation (standard section 10, P1-P4, P6), copied as is from the service skeleton: `observability/` (ASGI middleware, ContextVar, JSON logs, httpx hook, OTLP tracing, async/worker helpers unused here: no outbox or worker), plus `response_time.py` (`X-Response-Time-Ms`). Wired by `setup_observability(...)` in `main.py`. |
-| `backend/app/shared/` | Settings, DB session, health endpoints, error catalog, exception handlers, `VehicleContext`. |
+| `backend/app/shared/` | Settings, DB session, logging, health endpoints, error catalog, exception handlers, `VehicleContext`. |
 | `backend/alembic/versions/` | 13 migration files (2026-07-24 to 2026-09-21). |
 | `backend/scripts/` | CLI helpers: `create_user.py`, `import_osm_base.py`, `seed_phase2.py`, `generate_service_token.py`, staging checks (`validate_staging.py`, `check_*.py`). |
 | `backend/tests/` | 18 test files, about 86 tests. One PostGIS integration test in `tests/integration/`. |
