@@ -34,3 +34,13 @@ class RoadRepository(ABC):
         note: str | None = None,
     ) -> None:
         raise NotImplementedError
+
+    @abstractmethod
+    async def nearby(
+        self, *, lat: float, lng: float, radius_m: float, limit: int
+    ) -> list[tuple[object, float]]:
+        """Items within radius_m metres of the point, nearest first, with their distance in metres.
+
+        Rejected items are left out.
+        """
+        raise NotImplementedError

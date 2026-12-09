@@ -223,3 +223,9 @@ async def place_history(place_id: int, session: AsyncSession = Depends(get_async
         }
         for item in items
     ]
+
+
+# imported last: reverse_geocoding_api imports helpers from this file
+from app.modules.map_data.presentation.reverse_geocoding_api import router as reverse_router  # noqa: E402
+
+router.include_router(reverse_router)
