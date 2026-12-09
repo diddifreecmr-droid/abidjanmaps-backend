@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     google_maps_api_key: str | None = None
     google_routes_base_url: str = "https://routes.googleapis.com"
     google_timeout_seconds: float = 3.0
+    traffic_cache_ttl_seconds: float = 300.0
+    traffic_cache_negative_ttl_seconds: float = 30.0
+    traffic_cache_cell_resolution: int = 9
+    traffic_cache_max_entries: int = 5000
     enrichment_match_tolerance_m: float = 15.0
     database_url: str = "postgresql+asyncpg://mapuser:mapdevpassword@db:5432/mapdb"
     auth_secret_key: str = "dev-only-change-this-secret-before-deployment"

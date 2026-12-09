@@ -117,6 +117,21 @@ compte que si `ALLOW_PROVIDER_OVERRIDE=true`; un nom inconnu donne 422 `unknown_
 La cle `GOOGLE_MAPS_API_KEY` voyage dans un en-tete, jamais dans l'URL ni les logs. Le prix
 n'utilise pas le temps avec trafic.
 
+## Cache du temps avec trafic
+
+Chaque appel a Google coute de l'argent et `POST /route` est public. `CachedTrafficEstimator`
+(`routing/infrastructure/traffic_cache.py`) garde l'estimation en memoire du processus, par
+fournisseur + profil + cellule H3 du depart + cellule H3 de l'arrivee (resolution
+`TRAFFIC_CACHE_CELL_RESOLUTION`, defaut 9, cellules d'environ 175 m: deux trajets dont les
+extremites sont dans les memes cellules partagent une reponse, ecart possible de l'ordre de
+350 m par extremite). Duree `TRAFFIC_CACHE_TTL_SECONDS` (defaut 300, 0 = coupe); un echec
+(`unavailable`) est garde `TRAFFIC_CACHE_NEGATIVE_TTL_SECONDS` (defaut 30) pour ne pas marteler
+Google en cas de quota ou de cle refusee. Des demandes identiques simultanees partagent un seul
+appel. Borne a `TRAFFIC_CACHE_MAX_ENTRIES` (defaut 5000, la plus ancienne sort). Pas de Redis:
+l'API tourne en un seul processus. Une ligne de log par recherche: `traffic.cache
+outcome=hit|miss|coalesced`. Les conditions de Google sur le stockage des resultats ne sont pas
+verifiees.
+
 ## Correlation des requetes
 
 `app/core/observability/` (copie du squelette de service, norme section 10) lit ou cree
