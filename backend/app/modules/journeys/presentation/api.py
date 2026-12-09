@@ -52,7 +52,10 @@ from app.modules.map_data.infrastructure.persistence.road_repository import (
     SQLAlchemyRoadRepository,
 )
 from app.modules.users.domain.entities.user import User
-from app.modules.users.presentation.dependencies import get_current_user, require_admin
+from app.modules.users.presentation.dependencies import (
+    get_current_user,
+    require_admin_or_identity_admin,
+)
 from app.shared.infrastructure.db import get_async_session
 
 
@@ -690,7 +693,7 @@ async def list_map_trace_insights(
     trace_id: int | None = None,
     sort: str = "newest",
     order: str = "desc",
-    _: User = Depends(require_admin),
+    _: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> list[MapTraceInsightReadSchema]:
     try:
@@ -718,7 +721,7 @@ async def list_map_trace_insight_review_queue(
     severity_min: int | None = None,
     trace_id: int | None = None,
     limit: int = Query(default=50, ge=1, le=200),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> list[MapTraceInsightReviewQueueItemSchema]:
     try:
@@ -743,7 +746,7 @@ async def list_map_trace_route_report_candidates(
     min_confidence_score: float = Query(default=0.6, ge=0, le=1),
     min_severity: int = Query(default=3, ge=1, le=5),
     limit: int = Query(default=50, ge=1, le=200),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> list[MapTraceInsightReviewQueueItemSchema]:
     try:
@@ -767,7 +770,7 @@ async def list_map_trace_route_report_candidates(
 @router.get("/map-trace-insights/{insight_id}", response_model=MapTraceInsightReadSchema)
 async def get_map_trace_insight(
     insight_id: int,
-    _: User = Depends(require_admin),
+    _: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> MapTraceInsightReadSchema:
     try:
@@ -783,7 +786,7 @@ async def get_map_trace_insight(
 )
 async def get_map_trace_insight_detail(
     insight_id: int,
-    _: User = Depends(require_admin),
+    _: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> MapTraceInsightDetailReadSchema:
     try:
@@ -807,6 +810,15 @@ async def get_map_trace_insight_detail(
     )
 
 
+def _review_note(admin: User, note: str | None) -> str | None:
+    # A DiddiFreeID admin has no local user id (`reviewed_by` stays empty), so the
+    # reviewer is recorded in the note instead.
+    if admin.id is not None:
+        return note
+    prefix = f"[reviewer: {admin.email}]"
+    return f"{prefix} {note}"[:500] if note else prefix
+
+
 @router.post(
     "/map-trace-insights/{insight_id}/validate",
     response_model=MapTraceInsightReadSchema,
@@ -814,17 +826,15 @@ async def get_map_trace_insight_detail(
 async def validate_map_trace_insight(
     insight_id: int,
     payload: MapTraceInsightReviewSchema | None = None,
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> MapTraceInsightReadSchema:
-    if admin.id is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
     try:
         insight = await service.review_insight(
             insight_id=insight_id,
             status="validated",
             reviewed_by=admin.id,
-            review_note=(payload or MapTraceInsightReviewSchema()).note,
+            review_note=_review_note(admin, (payload or MapTraceInsightReviewSchema()).note),
         )
     except MapTraceInsightNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -838,17 +848,15 @@ async def validate_map_trace_insight(
 async def reject_map_trace_insight(
     insight_id: int,
     payload: MapTraceInsightReviewSchema | None = None,
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> MapTraceInsightReadSchema:
-    if admin.id is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
     try:
         insight = await service.review_insight(
             insight_id=insight_id,
             status="rejected",
             reviewed_by=admin.id,
-            review_note=(payload or MapTraceInsightReviewSchema()).note,
+            review_note=_review_note(admin, (payload or MapTraceInsightReviewSchema()).note),
         )
     except MapTraceInsightNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -862,7 +870,7 @@ async def reject_map_trace_insight(
 async def convert_map_trace_insight_to_route_report(
     insight_id: int,
     session: AsyncSession = Depends(get_async_session),
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_admin_or_identity_admin),
     service: JourneyService = Depends(get_journey_service),
 ) -> MapTraceInsightConversionReadSchema:
     try:

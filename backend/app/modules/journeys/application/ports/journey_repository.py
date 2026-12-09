@@ -92,7 +92,7 @@ class JourneyRepository(ABC):
         insight_id: int,
         *,
         status: str,
-        reviewed_by: int,
+        reviewed_by: int | None,
         review_note: str | None,
         reviewed_at: datetime,
     ) -> MapTraceInsight | None:

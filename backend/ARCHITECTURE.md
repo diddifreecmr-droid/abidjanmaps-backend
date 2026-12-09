@@ -50,6 +50,13 @@ L'auteur d'une proposition, d'une modification ou d'une revue vient toujours du 
 authentifie. Un client ne peut donc pas falsifier `reported_by`, `changed_by` ou
 `reviewed_by` dans son JSON.
 
+Les routes admin `/map-trace-insights/*` acceptent aussi un jeton utilisateur DiddiFreeID
+(`require_admin_or_identity_admin`, `users/infrastructure/security/identity_token_service.py`):
+RS256 via `IDENTITY_JWKS_URL`, emetteur `IDENTITY_ISSUER`, `role=admin`, `status=active`,
+pas de jeton service, pas de `aud`. Cet admin n'a pas de ligne locale: `reviewed_by` reste
+vide et le relecteur est ecrit dans `review_note`. Les autres routes admin restent
+reservees au jeton local.
+
 Les mots de passe ne sont jamais stockes en clair: `pwdlib` utilise Argon2. Les jetons
 sont signes avec `AUTH_SECRET_KEY` et expirent apres `AUTH_TOKEN_EXPIRE_MINUTES`.
 La cle de developpement doit etre remplacee par un secret aleatoire avant tout
