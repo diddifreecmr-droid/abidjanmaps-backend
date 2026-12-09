@@ -1009,7 +1009,7 @@ def test_route_proposals_detail_includes_enrichment() -> None:
     from app.modules.routing.presentation import route_api as route_module
 
     class FakeRoutingEngine:
-        async def calculate_routes(self, start, end, max_alternatives=3):
+        async def calculate_routes(self, start, end, profile, max_alternatives=3):
             from app.modules.routing.domain.entities.route import Route
 
             return [

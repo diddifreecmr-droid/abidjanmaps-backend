@@ -9,15 +9,13 @@ from app.modules.routing.application.use_cases.estimate_traffic import (
     EstimateTraffic,
     TrafficResult,
 )
-from app.modules.routing.infrastructure.coverage.bounding_box_coverage import BoundingBoxCoverageService
-from app.modules.routing.infrastructure.pricing.default_pricing_service import DefaultPricingService
 from app.modules.routing.infrastructure.google.routes_client import ProviderConfigurationError
 from app.modules.routing.infrastructure.provider_factory import (
     UnknownProviderError,
-    build_routing_engine,
     build_traffic_estimator,
     choose_traffic_provider,
 )
+from app.modules.routing.presentation.use_case_factory import build_calculate_route
 from app.modules.routing.presentation.schemas import (
     PriceSchema,
     RouteGeometrySchema,
@@ -30,12 +28,8 @@ router = APIRouter(tags=["routing"])
 logger = logging.getLogger("abidjanmaps.route")
 
 
-def get_calculate_route_use_case() -> CalculateRoute:
-    return CalculateRoute(
-        routing_engine=build_routing_engine(),
-        pricing_service=DefaultPricingService(),
-        coverage_service=BoundingBoxCoverageService(),
-    )
+def get_calculate_route_use_case(payload: RouteRequestSchema) -> CalculateRoute:
+    return build_calculate_route(payload)
 
 
 async def _traffic_result(payload: RouteRequestSchema, request_dto: RouteRequestDTO) -> TrafficResult:
@@ -80,4 +74,5 @@ async def calculate_route(
         price=PriceSchema(amount=price.amount, currency=price.currency),
         traffic_duration_s=traffic.duration_s,
         traffic_status=traffic.status,
+        provider=route.provider,
     )

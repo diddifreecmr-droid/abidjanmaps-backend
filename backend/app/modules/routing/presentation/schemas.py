@@ -18,6 +18,7 @@ class RouteRequestSchema(BaseModel):
     vehicle_weight_t: float | None = Field(default=None, gt=0, le=100)
     traffic: bool = False
     traffic_provider: str | None = Field(default=None, max_length=32)
+    routing_provider: str | None = Field(default=None, max_length=32)
 
     @field_validator("profile")
     @classmethod
@@ -47,6 +48,7 @@ class RouteResponseSchema(BaseModel):
     price: PriceSchema
     traffic_duration_s: int | None = None
     traffic_status: Literal["not_requested", "ok", "unavailable"] = "not_requested"
+    provider: str = "osrm"
 
 
 class RouteProposalSchema(BaseModel):
@@ -61,6 +63,8 @@ class RouteProposalSchema(BaseModel):
 class RouteProposalResponseSchema(BaseModel):
     status: str
     proposals: list[RouteProposalSchema]
+    provider: str = "osrm"
+    enrichment_status: Literal["applied", "skipped"] = "applied"
 
 
 class RouteProposalDetailResponseSchema(RouteProposalResponseSchema):

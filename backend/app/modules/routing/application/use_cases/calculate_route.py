@@ -44,7 +44,9 @@ class CalculateRoute:
         if not self.coverage_service.is_covered(start) or not self.coverage_service.is_covered(end):
             raise OutOfCoverageError("Out of coverage")
 
-        routes = await self.routing_engine.calculate_routes(start, end, max_alternatives=max_alternatives)
+        routes = await self.routing_engine.calculate_routes(
+            start, end, request.profile, max_alternatives=max_alternatives
+        )
         return [
             (
                 route,

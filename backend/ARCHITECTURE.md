@@ -73,6 +73,20 @@ requete; il n'est pas encore utilise. Les cas d'usage recoivent l'adaptateur, il
 choisissent pas. Les deux ports sont `async` (norme 9.17); l'adaptateur OSRM utilise
 `httpx.AsyncClient`.
 
+## Itineraire Google (fournisseur de routage)
+
+`ROUTING_PROVIDER=google` (ou `routing_provider` dans la requete si `ALLOW_PROVIDER_OVERRIDE`
+est vrai) donne un itineraire 100 % Google: geometrie GeoJSON, distance et duree sans trafic
+(Routes API `computeRoutes`, `TRAFFIC_UNAWARE`, `polylineEncoding=GEO_JSON_LINESTRING`),
+jamais un melange avec OSRM; le consommateur doit l'afficher sur des tuiles Google. La reponse
+porte `provider` (`osrm` ou `google`). Les profils `car` et `truck` utilisent `DRIVE`;
+`motorcycle` est refuse (400), jamais remplace par une route voiture (support Google non
+verifie). Une panne de Google donne les erreurs de routage habituelles (503, 504, 502): pas de
+bascule silencieuse vers OSRM. Pour `/routes/proposals`, le rapprochement avec les routes OSM
+(rapports terrain, penalites) n'est pas fait pour une geometrie Google: `enrichment_status`
+vaut `skipped`, `enrichment` est `null` et l'eligibilite du vehicule est `null` (inconnue).
+Le port `RoutingEngine.calculate_routes` recoit maintenant le profil.
+
 ## Temps avec trafic
 
 `POST /route` accepte `traffic: true` (defaut `false`). Apres le calcul de l'itineraire

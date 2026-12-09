@@ -21,6 +21,7 @@ class RoutingEngine(ABC):
         self,
         start: Coordinate,
         end: Coordinate,
+        profile: str,
         max_alternatives: int = 3,
     ) -> list[Route]:
         raise NotImplementedError

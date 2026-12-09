@@ -2,15 +2,16 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.routing.application.dto import RouteRequestDTO
-from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
 from app.modules.routing.application.services.route_enrichment import RouteEnrichmentService
 from app.modules.routing.application.services.route_enrichment_models import RouteEnrichmentDetail
-from app.modules.routing.application.services.route_scoring import RouteScoringService
-from app.modules.routing.infrastructure.coverage.bounding_box_coverage import BoundingBoxCoverageService
-from app.shared.infrastructure.db import get_async_session
-from app.modules.routing.infrastructure.pricing.default_pricing_service import DefaultPricingService
-from app.modules.routing.infrastructure.enrichment.postgis_repository import SQLAlchemyRouteEnrichmentRepository
-from app.modules.routing.infrastructure.provider_factory import build_routing_engine
+from app.modules.routing.application.services.route_scoring import (
+    RouteLocalFactors,
+    RouteScoringService,
+)
+from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
+from app.modules.routing.infrastructure.enrichment.postgis_repository import (
+    SQLAlchemyRouteEnrichmentRepository,
+)
 from app.modules.routing.presentation.schemas import (
     PriceSchema,
     RouteGeometrySchema,
@@ -20,21 +21,128 @@ from app.modules.routing.presentation.schemas import (
     RouteRequestSchema,
     RouteSchema,
 )
+from app.modules.routing.presentation.use_case_factory import build_calculate_route
 from app.shared.domain.vehicle import build_vehicle_context
+from app.shared.infrastructure.db import get_async_session
 
 router = APIRouter(tags=["routing"])
 
+# Road reports and scoring match the route geometry against the OSM roads table. Only the
+# OSRM geometry is meant for that; other providers get no enrichment (said in the answer).
+ENRICHED_PROVIDERS = {"osrm"}
 
-def get_calculate_route_use_case() -> CalculateRoute:
-    return CalculateRoute(
-        routing_engine=build_routing_engine(),
-        pricing_service=DefaultPricingService(),
-        coverage_service=BoundingBoxCoverageService(),
-    )
+
+def get_calculate_route_use_case(payload: RouteRequestSchema) -> CalculateRoute:
+    return build_calculate_route(payload)
 
 
 def get_route_enrichment_service(session: AsyncSession = Depends(get_async_session)) -> RouteEnrichmentService:
     return RouteEnrichmentService(SQLAlchemyRouteEnrichmentRepository(session))
+
+
+def _score_breakdown(scored_item, payload: RouteRequestSchema, detail: RouteEnrichmentDetail | None) -> dict:
+    breakdown = scored_item.breakdown
+    if detail is None:
+        # No enrichment: nothing is known about vehicle eligibility, so it is not claimed.
+        vehicle_constraints = {
+            "profile": payload.profile,
+            "width_m": payload.vehicle_width_m,
+            "weight_t": payload.vehicle_weight_t,
+            "forbidden": None,
+            "overweight": None,
+            "too_wide": None,
+            "eligible": None,
+        }
+    else:
+        factors = detail.factors
+        vehicle_constraints = {
+            "profile": factors.requested_vehicle_profile,
+            "width_m": factors.vehicle_width_m,
+            "weight_t": factors.vehicle_weight_t,
+            "forbidden": factors.vehicle_forbidden,
+            "overweight": factors.vehicle_overweight,
+            "too_wide": factors.vehicle_too_wide,
+            "eligible": not any(
+                (factors.vehicle_forbidden, factors.vehicle_overweight, factors.vehicle_too_wide)
+            ),
+        }
+    return {
+        "base": {
+            "distance_component": breakdown.distance_component,
+            "duration_component": breakdown.duration_component,
+            "base_score": breakdown.base_score,
+        },
+        "penalties": {
+            "blocked": breakdown.blocked_penalty,
+            "degraded": breakdown.degraded_penalty,
+            "flood": breakdown.flood_penalty,
+            "control": breakdown.control_penalty,
+            "unsafe_night": breakdown.unsafe_night_penalty,
+            "narrow_width": breakdown.narrow_width_penalty,
+            "toll": breakdown.toll_penalty,
+            "seasonal": breakdown.seasonal_penalty,
+            "vehicle": breakdown.vehicle_penalty,
+        },
+        "vehicle_constraints": vehicle_constraints,
+        "total_score": breakdown.total_score,
+    }
+
+
+async def _build_proposals(
+    payload: RouteRequestSchema,
+    enrichment_service: RouteEnrichmentService,
+    use_case: CalculateRoute,
+) -> tuple[list[RouteProposalSchema], str, str]:
+    request_dto = RouteRequestDTO(
+        start_lat=payload.start.lat,
+        start_lng=payload.start.lng,
+        end_lat=payload.end.lat,
+        end_lng=payload.end.lng,
+        profile=payload.profile,
+    )
+    proposals = await use_case.execute_with_alternatives(request_dto, max_alternatives=3)
+    provider = proposals[0][0].provider
+    enriched = provider in ENRICHED_PROVIDERS
+
+    details: list[RouteEnrichmentDetail | None] = []
+    factors: list[RouteLocalFactors] = []
+    if enriched:
+        vehicle = build_vehicle_context(
+            payload.profile,
+            width_m=payload.vehicle_width_m,
+            weight_t=payload.vehicle_weight_t,
+        )
+        for route, _price in proposals:
+            detail = await enrichment_service.build_detail_from_route_geometry(route.geometry, vehicle)
+            details.append(detail)
+            factors.append(detail.factors)
+    else:
+        details = [None] * len(proposals)
+        factors = [RouteLocalFactors() for _ in proposals]
+
+    scored = RouteScoringService().rank_routes([route for route, _ in proposals], factors=factors)
+    price_by_route = {id(route): price for route, price in proposals}
+    detail_by_route = {id(route): details[index] for index, (route, _price) in enumerate(proposals)}
+    items = []
+    for scored_item in scored:
+        route = scored_item.route
+        price = price_by_route[id(route)]
+        detail = detail_by_route[id(route)]
+        items.append(
+            RouteProposalSchema(
+                route=RouteSchema(
+                    geometry=RouteGeometrySchema(**route.geometry),
+                    distance_m=route.distance_m,
+                    duration_s=route.duration_s,
+                ),
+                price=PriceSchema(amount=price.amount, currency=price.currency),
+                score=scored_item.score,
+                rank=scored_item.rank,
+                score_breakdown=_score_breakdown(scored_item, payload, detail),
+                enrichment=None if detail is None else _detail_to_dict(detail),
+            )
+        )
+    return items, provider, "applied" if enriched else "skipped"
 
 
 @router.post("/routes/proposals", response_model=RouteProposalResponseSchema)
@@ -43,91 +151,9 @@ async def calculate_route_proposals(
     enrichment_service: RouteEnrichmentService = Depends(get_route_enrichment_service),
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
 ) -> RouteProposalResponseSchema:
-    request_dto = RouteRequestDTO(
-        start_lat=payload.start.lat,
-        start_lng=payload.start.lng,
-        end_lat=payload.end.lat,
-        end_lng=payload.end.lng,
-        profile=payload.profile,
-    )
-    proposals = await use_case.execute_with_alternatives(
-        request_dto,
-        max_alternatives=3,
-    )
-    scoring_service = RouteScoringService()
-    vehicle = build_vehicle_context(
-        payload.profile,
-        width_m=payload.vehicle_width_m,
-        weight_t=payload.vehicle_weight_t,
-    )
-    factors = []
-    details = []
-    for route, _price in proposals:
-        detail = await enrichment_service.build_detail_from_route_geometry(
-            route.geometry,
-            vehicle,
-        )
-        details.append(detail)
-        factors.append(detail.factors)
-    scored = scoring_service.rank_routes([route for route, _ in proposals], factors=factors)
-    proposal_map = {id(route): price for route, price in proposals}
-    detail_map = {
-        id(route): details[index]
-        for index, (route, _price) in enumerate(proposals)
-    }
+    items, provider, enrichment_status = await _build_proposals(payload, enrichment_service, use_case)
     return RouteProposalResponseSchema(
-        status="ok",
-        proposals=[
-            RouteProposalSchema(
-                route=RouteSchema(
-                    geometry=RouteGeometrySchema(**scored_item.route.geometry),
-                    distance_m=scored_item.route.distance_m,
-                    duration_s=scored_item.route.duration_s,
-                ),
-                price=PriceSchema(
-                    amount=proposal_map[id(scored_item.route)].amount,
-                    currency=proposal_map[id(scored_item.route)].currency,
-                ),
-                score=scored_item.score,
-                rank=scored_item.rank,
-                score_breakdown={
-                    "base": {
-                        "distance_component": scored_item.breakdown.distance_component,
-                        "duration_component": scored_item.breakdown.duration_component,
-                        "base_score": scored_item.breakdown.base_score,
-                    },
-                    "penalties": {
-                        "blocked": scored_item.breakdown.blocked_penalty,
-                        "degraded": scored_item.breakdown.degraded_penalty,
-                        "flood": scored_item.breakdown.flood_penalty,
-                        "control": scored_item.breakdown.control_penalty,
-                        "unsafe_night": scored_item.breakdown.unsafe_night_penalty,
-                        "narrow_width": scored_item.breakdown.narrow_width_penalty,
-                        "toll": scored_item.breakdown.toll_penalty,
-                        "seasonal": scored_item.breakdown.seasonal_penalty,
-                        "vehicle": scored_item.breakdown.vehicle_penalty,
-                    },
-                    "vehicle_constraints": {
-                        "profile": detail_map[id(scored_item.route)].factors.requested_vehicle_profile,
-                        "width_m": detail_map[id(scored_item.route)].factors.vehicle_width_m,
-                        "weight_t": detail_map[id(scored_item.route)].factors.vehicle_weight_t,
-                        "forbidden": detail_map[id(scored_item.route)].factors.vehicle_forbidden,
-                        "overweight": detail_map[id(scored_item.route)].factors.vehicle_overweight,
-                        "too_wide": detail_map[id(scored_item.route)].factors.vehicle_too_wide,
-                        "eligible": not any(
-                            (
-                                detail_map[id(scored_item.route)].factors.vehicle_forbidden,
-                                detail_map[id(scored_item.route)].factors.vehicle_overweight,
-                                detail_map[id(scored_item.route)].factors.vehicle_too_wide,
-                            )
-                        ),
-                    },
-                    "total_score": scored_item.breakdown.total_score,
-                },
-                enrichment=_detail_to_dict(detail_map[id(scored_item.route)]),
-            )
-            for scored_item in scored
-        ],
+        status="ok", proposals=items, provider=provider, enrichment_status=enrichment_status
     )
 
 
@@ -137,91 +163,9 @@ async def calculate_route_proposals_detail(
     enrichment_service: RouteEnrichmentService = Depends(get_route_enrichment_service),
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
 ) -> RouteProposalDetailResponseSchema:
-    request_dto = RouteRequestDTO(
-        start_lat=payload.start.lat,
-        start_lng=payload.start.lng,
-        end_lat=payload.end.lat,
-        end_lng=payload.end.lng,
-        profile=payload.profile,
-    )
-    proposals = await use_case.execute_with_alternatives(
-        request_dto,
-        max_alternatives=3,
-    )
-    scoring_service = RouteScoringService()
-    vehicle = build_vehicle_context(
-        payload.profile,
-        width_m=payload.vehicle_width_m,
-        weight_t=payload.vehicle_weight_t,
-    )
-    factors = []
-    details = []
-    for route, _price in proposals:
-        detail = await enrichment_service.build_detail_from_route_geometry(
-            route.geometry,
-            vehicle,
-        )
-        details.append(detail)
-        factors.append(detail.factors)
-    scored = scoring_service.rank_routes([route for route, _ in proposals], factors=factors)
-    proposal_map = {id(route): price for route, price in proposals}
-    detail_map = {
-        id(route): details[index]
-        for index, (route, _price) in enumerate(proposals)
-    }
+    items, provider, enrichment_status = await _build_proposals(payload, enrichment_service, use_case)
     return RouteProposalDetailResponseSchema(
-        status="ok",
-        proposals=[
-            RouteProposalSchema(
-                route=RouteSchema(
-                    geometry=RouteGeometrySchema(**scored_item.route.geometry),
-                    distance_m=scored_item.route.distance_m,
-                    duration_s=scored_item.route.duration_s,
-                ),
-                price=PriceSchema(
-                    amount=proposal_map[id(scored_item.route)].amount,
-                    currency=proposal_map[id(scored_item.route)].currency,
-                ),
-                score=scored_item.score,
-                rank=scored_item.rank,
-                score_breakdown={
-                    "base": {
-                        "distance_component": scored_item.breakdown.distance_component,
-                        "duration_component": scored_item.breakdown.duration_component,
-                        "base_score": scored_item.breakdown.base_score,
-                    },
-                    "penalties": {
-                        "blocked": scored_item.breakdown.blocked_penalty,
-                        "degraded": scored_item.breakdown.degraded_penalty,
-                        "flood": scored_item.breakdown.flood_penalty,
-                        "control": scored_item.breakdown.control_penalty,
-                        "unsafe_night": scored_item.breakdown.unsafe_night_penalty,
-                        "narrow_width": scored_item.breakdown.narrow_width_penalty,
-                        "toll": scored_item.breakdown.toll_penalty,
-                        "seasonal": scored_item.breakdown.seasonal_penalty,
-                        "vehicle": scored_item.breakdown.vehicle_penalty,
-                    },
-                    "vehicle_constraints": {
-                        "profile": detail_map[id(scored_item.route)].factors.requested_vehicle_profile,
-                        "width_m": detail_map[id(scored_item.route)].factors.vehicle_width_m,
-                        "weight_t": detail_map[id(scored_item.route)].factors.vehicle_weight_t,
-                        "forbidden": detail_map[id(scored_item.route)].factors.vehicle_forbidden,
-                        "overweight": detail_map[id(scored_item.route)].factors.vehicle_overweight,
-                        "too_wide": detail_map[id(scored_item.route)].factors.vehicle_too_wide,
-                        "eligible": not any(
-                            (
-                                detail_map[id(scored_item.route)].factors.vehicle_forbidden,
-                                detail_map[id(scored_item.route)].factors.vehicle_overweight,
-                                detail_map[id(scored_item.route)].factors.vehicle_too_wide,
-                            )
-                        ),
-                    },
-                    "total_score": scored_item.breakdown.total_score,
-                },
-                enrichment=_detail_to_dict(detail_map[id(scored_item.route)]),
-            )
-            for scored_item in scored
-        ],
+        status="ok", proposals=items, provider=provider, enrichment_status=enrichment_status
     )
 
 
