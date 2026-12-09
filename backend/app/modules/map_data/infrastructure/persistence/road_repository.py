@@ -1,6 +1,7 @@
 import json
 
-from sqlalchemy import func, select
+from geoalchemy2 import Geography
+from sqlalchemy import cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.map_data.application.ports.road_repository import RoadRepository
@@ -88,6 +89,23 @@ class SQLAlchemyRoadRepository(RoadRepository):
             .limit(limit)
         )
         return list(result.scalars().all())
+
+    async def nearby(
+        self, *, lat: float, lng: float, radius_m: float, limit: int
+    ) -> list[tuple[RoadORM, float]]:
+        point = func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326)
+        # The degree box lets the GiST index do the first cut; the geography distance is exact.
+        box_degrees = radius_m / 111_000 * 1.5
+        distance = func.ST_Distance(cast(RoadORM.geom, Geography), cast(point, Geography))
+        result = await self.session.execute(
+            select(RoadORM, distance.label("distance_m"))
+            .where(func.ST_DWithin(RoadORM.geom, point, box_degrees))
+            .where(RoadORM.validation_status != "rejected")
+            .where(distance <= radius_m)
+            .order_by(distance, RoadORM.id)
+            .limit(limit)
+        )
+        return [(row[0], float(row[1])) for row in result.all()]
 
     async def get_by_id(self, road_id: int) -> RoadORM | None:
         result = await self.session.execute(select(RoadORM).where(RoadORM.id == road_id))
