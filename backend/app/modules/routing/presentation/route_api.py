@@ -1,10 +1,23 @@
-from fastapi import APIRouter, Depends
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.modules.routing.application.dto import RouteRequestDTO
 from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
+from app.modules.routing.application.use_cases.estimate_traffic import (
+    NOT_REQUESTED,
+    EstimateTraffic,
+    TrafficResult,
+)
 from app.modules.routing.infrastructure.coverage.bounding_box_coverage import BoundingBoxCoverageService
 from app.modules.routing.infrastructure.pricing.default_pricing_service import DefaultPricingService
-from app.modules.routing.infrastructure.provider_factory import build_routing_engine
+from app.modules.routing.infrastructure.google.routes_client import ProviderConfigurationError
+from app.modules.routing.infrastructure.provider_factory import (
+    UnknownProviderError,
+    build_routing_engine,
+    build_traffic_estimator,
+    choose_traffic_provider,
+)
 from app.modules.routing.presentation.schemas import (
     PriceSchema,
     RouteGeometrySchema,
@@ -14,6 +27,7 @@ from app.modules.routing.presentation.schemas import (
 )
 
 router = APIRouter(tags=["routing"])
+logger = logging.getLogger("abidjanmaps.route")
 
 
 def get_calculate_route_use_case() -> CalculateRoute:
@@ -24,8 +38,25 @@ def get_calculate_route_use_case() -> CalculateRoute:
     )
 
 
+async def _traffic_result(payload: RouteRequestSchema, request_dto: RouteRequestDTO) -> TrafficResult:
+    if not payload.traffic:
+        return NOT_REQUESTED
+    provider = choose_traffic_provider(payload.traffic_provider)
+    try:
+        estimator = build_traffic_estimator(provider)
+    except UnknownProviderError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "unknown_provider", "message": str(exc)},
+        ) from exc
+    except ProviderConfigurationError as exc:
+        logger.warning("traffic provider %s is not configured: %s", provider, exc)
+        estimator = None
+    return await EstimateTraffic(estimator).execute(request_dto)
+
+
 @router.post("/route", response_model=RouteResponseSchema)
-def calculate_route(
+async def calculate_route(
     payload: RouteRequestSchema,
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
 ) -> RouteResponseSchema:
@@ -36,7 +67,9 @@ def calculate_route(
         end_lng=payload.end.lng,
         profile=payload.profile,
     )
-    route, price = use_case.execute(request_dto)
+    route, price = await use_case.execute(request_dto)
+    # Asked only after the route succeeded: no Google call for an out-of-coverage quote.
+    traffic = await _traffic_result(payload, request_dto)
     return RouteResponseSchema(
         status="ok",
         route=RouteSchema(
@@ -45,4 +78,6 @@ def calculate_route(
             duration_s=route.duration_s,
         ),
         price=PriceSchema(amount=price.amount, currency=price.currency),
+        traffic_duration_s=traffic.duration_s,
+        traffic_status=traffic.status,
     )
