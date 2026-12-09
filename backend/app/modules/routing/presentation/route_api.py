@@ -25,7 +25,7 @@ def get_calculate_route_use_case() -> CalculateRoute:
 
 
 @router.post("/route", response_model=RouteResponseSchema)
-def calculate_route(
+async def calculate_route(
     payload: RouteRequestSchema,
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
 ) -> RouteResponseSchema:
@@ -36,7 +36,7 @@ def calculate_route(
         end_lng=payload.end.lng,
         profile=payload.profile,
     )
-    route, price = use_case.execute(request_dto)
+    route, price = await use_case.execute(request_dto)
     return RouteResponseSchema(
         status="ok",
         route=RouteSchema(

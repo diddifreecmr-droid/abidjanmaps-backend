@@ -1,3 +1,5 @@
+import asyncio
+
 from app.modules.routing.application.dto import RouteRequestDTO
 from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
 from app.modules.routing.domain.entities.coordinate import Coordinate
@@ -10,7 +12,7 @@ class FakeRoutingEngine:
     def __init__(self) -> None:
         self.calls: list[tuple[Coordinate, Coordinate, str]] = []
 
-    def calculate_route(
+    async def calculate_route(
         self,
         start: Coordinate,
         end: Coordinate,
@@ -50,7 +52,7 @@ def test_calculate_route_success() -> None:
         profile=settings.allowed_profile,
     )
 
-    route, price = use_case.execute(request)
+    route, price = asyncio.run(use_case.execute(request))
 
     assert route.distance_m == 1200
     assert route.duration_s == 300

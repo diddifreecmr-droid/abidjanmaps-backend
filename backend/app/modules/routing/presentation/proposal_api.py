@@ -50,7 +50,7 @@ async def calculate_route_proposals(
         end_lng=payload.end.lng,
         profile=payload.profile,
     )
-    proposals = use_case.execute_with_alternatives(
+    proposals = await use_case.execute_with_alternatives(
         request_dto,
         max_alternatives=3,
     )
@@ -144,7 +144,7 @@ async def calculate_route_proposals_detail(
         end_lng=payload.end.lng,
         profile=payload.profile,
     )
-    proposals = use_case.execute_with_alternatives(
+    proposals = await use_case.execute_with_alternatives(
         request_dto,
         max_alternatives=3,
     )

@@ -70,7 +70,8 @@ reglages `ROUTING_PROVIDER` (defaut `osrm`) et `TRAFFIC_PROVIDER` (defaut `none`
 temps avec trafic). Un nom inconnu arrete le demarrage (`validate_provider_settings`, appele
 dans `create_app`). `ALLOW_PROVIDER_OVERRIDE` (defaut `false`) est reserve a un futur champ de
 requete; il n'est pas encore utilise. Les cas d'usage recoivent l'adaptateur, ils ne le
-choisissent pas.
+choisissent pas. Les deux ports sont `async` (norme 9.17); l'adaptateur OSRM utilise
+`httpx.AsyncClient`.
 
 ## Correlation des requetes
 
