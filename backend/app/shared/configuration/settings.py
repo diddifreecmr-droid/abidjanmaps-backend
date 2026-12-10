@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +16,8 @@ class Settings(BaseSettings):
     routing_provider: str = "osrm"
     traffic_provider: str = "none"
     allow_provider_override: bool = False
+    # who may ask traffic=true on POST /route: off, log (warn only) or enforce (ticket 380)
+    traffic_token_mode: Literal["off", "log", "enforce"] = "log"
     google_maps_api_key: str | None = None
     google_routes_base_url: str = "https://routes.googleapis.com"
     google_timeout_seconds: float = 3.0
