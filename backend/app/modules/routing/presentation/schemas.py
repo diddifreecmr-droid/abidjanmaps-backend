@@ -49,6 +49,9 @@ class RouteResponseSchema(BaseModel):
     traffic_duration_s: int | None = None
     # traffic_duration_s / route.duration_s, 2 decimals; null unless traffic_status is "ok"
     traffic_delay_ratio: float | None = None
+    # toll on the route (OSRM geometry only): null = unknown, not "no toll". Not added to price.
+    toll_present: bool | None = None
+    toll_amount_xof: int | None = None
     traffic_status: Literal["not_requested", "ok", "unavailable"] = "not_requested"
     provider: str = "osrm"
 
