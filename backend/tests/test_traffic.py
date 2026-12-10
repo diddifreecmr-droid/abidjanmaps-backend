@@ -87,6 +87,7 @@ def test_without_traffic_the_answer_is_the_same_plus_two_null_fields() -> None:
     assert response.status_code == 200
     assert body["route"]["duration_s"] == 360
     assert body["traffic_duration_s"] is None
+    assert body["traffic_delay_ratio"] is None
     assert body["traffic_status"] == "not_requested"
 
 
@@ -99,6 +100,7 @@ def test_traffic_time_comes_next_to_the_normal_time(monkeypatch) -> None:
 
     assert body["route"]["duration_s"] == 360  # normal time untouched
     assert body["traffic_duration_s"] == 540
+    assert body["traffic_delay_ratio"] == 1.5  # 540 / 360
     assert body["traffic_status"] == "ok"
     assert body["price"]["amount"] == 1100  # price logic untouched
 
@@ -111,6 +113,7 @@ def test_estimator_failure_does_not_fail_the_quote(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json()["traffic_duration_s"] is None
+    assert response.json()["traffic_delay_ratio"] is None
     assert response.json()["traffic_status"] == "unavailable"
 
 

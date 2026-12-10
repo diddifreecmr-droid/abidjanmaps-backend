@@ -50,6 +50,12 @@ async def _traffic_result(payload: RouteRequestSchema, request_dto: RouteRequest
     return await EstimateTraffic(estimator).execute(request_dto)
 
 
+def _delay_ratio(traffic_duration_s: int | None, duration_s: int) -> float | None:
+    if traffic_duration_s is None or duration_s <= 0:
+        return None
+    return round(traffic_duration_s / duration_s, 2)
+
+
 @router.post(
     "/route",
     response_model=RouteResponseSchema,
@@ -78,6 +84,7 @@ async def calculate_route(
         ),
         price=PriceSchema(amount=price.amount, currency=price.currency),
         traffic_duration_s=traffic.duration_s,
+        traffic_delay_ratio=_delay_ratio(traffic.duration_s, route.duration_s),
         traffic_status=traffic.status,
         provider=route.provider,
     )
