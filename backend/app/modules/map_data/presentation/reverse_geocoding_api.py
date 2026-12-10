@@ -47,15 +47,16 @@ def build_address(
         street = address["street"]
         house_number = address["house_number"]
         precision = "address"
-        formatted = ", ".join(
-            part
-            for part in (
-                f"{house_number} {street}",
-                address.get("suburb"),
-                commune or address.get("city"),
-            )
-            if part
-        )
+        parts: list[str] = []
+        for part in (
+            f"{house_number} {street}",
+            address.get("suburb"),
+            commune or address.get("city"),
+        ):
+            # the suburb is often the commune again: do not say it twice
+            if part and part.casefold() not in (p.casefold() for p in parts):
+                parts.append(part)
+        formatted = ", ".join(parts)
         street_distance = address["distance_m"]
     else:
         street = road["name"] if road else None
