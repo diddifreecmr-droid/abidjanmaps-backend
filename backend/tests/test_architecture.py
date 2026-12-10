@@ -14,6 +14,7 @@ from app.modules.local_enrichment.infrastructure.persistence.models import (
     RouteReportORM,
 )
 from app.modules.map_data.infrastructure.persistence.models import (
+    AddressORM,
     PlaceHistoryORM,
     PlaceORM,
     RoadHistoryORM,
@@ -34,6 +35,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 def test_module_owned_models_share_one_metadata_registry() -> None:
     assert set(Base.metadata.tables) == {
+        "addresses",
         "journey_positions",
         "journey_analyses",
         "journeys",
@@ -52,7 +54,7 @@ def test_module_owned_models_share_one_metadata_registry() -> None:
 
 
 def test_orm_models_are_owned_by_their_business_modules() -> None:
-    map_data_models = (RoadORM, PlaceORM, RoadHistoryORM, PlaceHistoryORM)
+    map_data_models = (RoadORM, PlaceORM, RoadHistoryORM, PlaceHistoryORM, AddressORM)
     assert all(model.__module__.startswith("app.modules.map_data.") for model in map_data_models)
     assert RouteReportORM.__module__.startswith("app.modules.local_enrichment.")
     assert RouteReportHistoryORM.__module__.startswith("app.modules.local_enrichment.")
