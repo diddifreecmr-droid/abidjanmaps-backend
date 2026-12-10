@@ -50,6 +50,7 @@ services:
       TRAFFIC_PROVIDER: ${TRAFFIC_PROVIDER:-none}
       ALLOW_PROVIDER_OVERRIDE: ${ALLOW_PROVIDER_OVERRIDE:-false}
       TRAFFIC_TOKEN_MODE: ${TRAFFIC_TOKEN_MODE:-log}
+      DIDDI_MAP_GEOACTIVITY_REDIS_URL: ${DIDDI_MAP_GEOACTIVITY_REDIS_URL:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       GOOGLE_TIMEOUT_SECONDS: ${GOOGLE_TIMEOUT_SECONDS:-3}
       TRAFFIC_CACHE_TTL_SECONDS: ${TRAFFIC_CACHE_TTL_SECONDS:-300}
@@ -75,6 +76,7 @@ services:
       nginx-proxy-manager_default:
         aliases:
           - diddimaps-api
+      diddi-general-redis:
     volumes:
       - ${OSRM_DATA_PATH:-/opt/abidjanmaps/osrm}:/data/osrm1:ro
       - /opt/abidjanmaps/osrm:/data/osrm:ro
@@ -88,6 +90,32 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Heatmap worker (ticket 368): reads <producer>.geoactivity.v1 on the shared redis-cache.
+  heatmap-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker.heatmap"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mapuser}:${POSTGRES_PASSWORD:-mapdevpassword}@db:5432/${POSTGRES_DB:-mapdb}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DIDDI_MAP_GEOACTIVITY_REDIS_URL: ${DIDDI_MAP_GEOACTIVITY_REDIS_URL:-}
+      GEOACTIVITY_PRODUCERS: ${GEOACTIVITY_PRODUCERS:-diddigo,diddisend,diddifood}
+      GEOACTIVITY_MAINTENANCE_SECONDS: ${GEOACTIVITY_MAINTENANCE_SECONDS:-600}
+    networks:
+      default:
+      diddi-general-redis:
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker.heatmap", "--check"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   map-validation:
     build:
@@ -111,4 +139,7 @@ volumes:
 
 networks:
   nginx-proxy-manager_default:
+    external: true
+  # Shared Redis network (redis-cache): geo activity streams, ticket 368.
+  diddi-general-redis:
     external: true

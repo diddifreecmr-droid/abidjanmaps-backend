@@ -3,6 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.heatmap.infrastructure.persistence.models import (
+    GeoActivityHourlyORM,
+    GeoActivityRawORM,
+    InboxEventORM,
+)
 from app.modules.journeys.infrastructure.persistence.models import (
     JourneyAnalysisORM,
     JourneyORM,
@@ -36,6 +41,9 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 def test_module_owned_models_share_one_metadata_registry() -> None:
     assert set(Base.metadata.tables) == {
         "addresses",
+        "geo_activity_hourly",
+        "geo_activity_raw",
+        "inbox_events",
         "journey_positions",
         "journey_analyses",
         "journeys",
@@ -67,6 +75,10 @@ def test_orm_models_are_owned_by_their_business_modules() -> None:
     assert JourneyPositionORM.__module__.startswith("app.modules.journeys.")
     assert JourneyAnalysisORM.__module__.startswith("app.modules.journeys.")
     assert MapTraceInsightORM.__module__.startswith("app.modules.journeys.")
+    assert all(
+        model.__module__.startswith("app.modules.heatmap.")
+        for model in (GeoActivityRawORM, GeoActivityHourlyORM, InboxEventORM)
+    )
 
 
 def test_legacy_horizontal_architecture_is_absent() -> None:

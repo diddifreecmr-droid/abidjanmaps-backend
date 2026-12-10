@@ -13,6 +13,8 @@ All paths below are under the prefix `/api/v1` (`backend/app/main.py`).
 | Endpoint or group | Auth (user JWT / S2S / none) | Known consumers | Defined in (file) |
 |---|---|---|---|
 | `GET /health`, `GET /db-health` | none | `diddi-admin` (`backend/app/modules/integrations/adapters.py`, `/api/v1/health`; probe in `backend/app/modules/health/router.py`); `diddi-observe` lists `diddimap` as "inventoried", metrics and OTLP disabled (`registry/services.json`) | `backend/app/shared/presentation/health_api.py`, `db_health_api.py` |
+| `GET /heatmap` (ticket 368) | admin token or S2S scope `diddimap:heatmap:read` | none yet; planned: `diddi-admin` (backoffice) | `backend/app/modules/heatmap/presentation/api.py` |
+| `GET /health/ready` | none | none yet (Redis readiness, 503 when the shared Redis is down) | `backend/app/modules/heatmap/presentation/api.py` |
 | `GET /errors/catalog` | none | not verified | `backend/app/shared/presentation/error_catalog_api.py` |
 | `POST /route` (route + price estimate) | none, except `traffic=true`: service token with scope `diddimap:routing:read` + `X-Client-ID` when `TRAFFIC_TOKEN_MODE=enforce` (default `log`: only warns), ticket 380 | `diddi-go-backend` (`app_base/modules/ride/infra/routing_client.py`, `estimate`); `diddi-send` (`app/modules/delivery/infra/diddimap_http_client.py`, `quote_route`) | `backend/app/modules/routing/presentation/route_api.py` |
 | `POST /routes/proposals`, `POST /routes/proposals/detail` | none | `abidjanmaps-frontend` — not verified. `diddi-admin` has a `route_proposals` adapter method that uses GET (see Open questions) | `backend/app/modules/routing/presentation/proposal_api.py` |
@@ -40,7 +42,7 @@ Key shapes other modules read (from `backend/app/modules/routing/presentation/sc
 ### Events published
 | Stream / topic | Event name | Payload defined in | Known consumers |
 |---|---|---|---|
-| none | — | — | — |
+| `diddigo.geoactivity.v1`, `diddisend.geoactivity.v1`, `diddifood.geoactivity.v1` on `redis-cache` | `geo.activity.batch_reported` v1 (H3 res 9 counts) | `diddi-go-backend` (372), `diddi-send` (373, started), `diddifood-backend` (374) | `backend/app/modules/heatmap/infrastructure/events/consumer.py`, worker `backend/app/worker/heatmap.py` |
 
 DiddiMap has no Redis, no stream, no outbox and no webhook sender (no such code in `backend/app/`).
 

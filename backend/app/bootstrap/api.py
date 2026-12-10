@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.modules.heatmap.presentation.api import router as heatmap_router
 from app.modules.journeys.presentation.api import router as journeys_router
 from app.modules.local_enrichment.presentation.api import router as route_reports_router
 from app.modules.map_data.presentation.geocoding_api import router as geocoding_router
@@ -24,5 +25,6 @@ router.include_router(roads_router)
 router.include_router(places_router)
 router.include_router(route_reports_router)
 router.include_router(zones_router)
+router.include_router(heatmap_router)
 router.include_router(route_proposals_router)
 router.include_router(route_router)
