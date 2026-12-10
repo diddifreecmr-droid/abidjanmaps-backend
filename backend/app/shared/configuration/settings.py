@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     traffic_cache_cell_resolution: int = 9
     traffic_cache_max_entries: int = 5000
     enrichment_match_tolerance_m: float = 15.0
+    # flat toll price in XOF shown by POST /route when the route crosses a toll road
+    toll_amount_xof: int = Field(default=500, ge=0)
     database_url: str = "postgresql+asyncpg://mapuser:mapdevpassword@db:5432/mapdb"
     auth_secret_key: str = "dev-only-change-this-secret-before-deployment"
     auth_token_expire_minutes: int = 480
