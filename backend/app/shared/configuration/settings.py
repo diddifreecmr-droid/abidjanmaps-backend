@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     geoactivity_batch_size: int = 100
     geoactivity_block_ms: int = 5000
     geoactivity_maintenance_seconds: int = 600
+    # zone pressure: data older than this is flagged stale (ticket 369)
+    pressure_stale_seconds: int = Field(default=180, ge=30, le=3600)
     # who may ask traffic=true on POST /route: off, log (warn only) or enforce (ticket 380)
     traffic_token_mode: Literal["off", "log", "enforce"] = "log"
     google_maps_api_key: str | None = None
