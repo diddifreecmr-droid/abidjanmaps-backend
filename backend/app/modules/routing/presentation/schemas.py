@@ -47,6 +47,8 @@ class RouteResponseSchema(BaseModel):
     route: RouteSchema
     price: PriceSchema
     traffic_duration_s: int | None = None
+    # traffic_duration_s / route.duration_s, 2 decimals; null unless traffic_status is "ok"
+    traffic_delay_ratio: float | None = None
     traffic_status: Literal["not_requested", "ok", "unavailable"] = "not_requested"
     provider: str = "osrm"
 
