@@ -60,4 +60,8 @@ require_pressure_reader = _reader(PRESSURE_READ_SCOPE)
 
 
 def get_compute_pressure(session: AsyncSession = Depends(get_async_session)) -> ComputePressure:
-    return ComputePressure(SQLAlchemyGeoActivityRepository(session), H3CellCodec())
+    return ComputePressure(
+        SQLAlchemyGeoActivityRepository(session),
+        H3CellCodec(),
+        stale_after_seconds=settings.pressure_stale_seconds,
+    )

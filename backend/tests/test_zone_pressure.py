@@ -354,3 +354,13 @@ def test_pressure_needs_authentication():
 
     assert http.get("/api/v1/zones/1/pressure").status_code == 401
     assert http.post("/api/v1/pressure/lookup", json={"zone_ids": [1]}).status_code == 401
+
+
+def test_stale_limit_comes_from_the_setting(monkeypatch):
+    from app.modules.heatmap.presentation.dependencies import get_compute_pressure
+    from app.shared.configuration.settings import Settings, settings
+
+    assert Settings().pressure_stale_seconds == 180
+    monkeypatch.setattr(settings, "pressure_stale_seconds", 90)
+
+    assert get_compute_pressure(session=None).stale_after_seconds == 90
