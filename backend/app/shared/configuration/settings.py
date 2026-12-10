@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,18 @@ class Settings(BaseSettings):
     routing_provider: str = "osrm"
     traffic_provider: str = "none"
     allow_provider_override: bool = False
+    # Heatmap worker (ticket 368): shared `redis-cache`, account `diddimap`. Empty = worker off.
+    geoactivity_redis_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("DIDDI_MAP_GEOACTIVITY_REDIS_URL", "geoactivity_redis_url"),
+    )
+    geoactivity_producers: str = "diddigo,diddisend,diddifood"
+    geoactivity_stream_pattern: str = "{producer}.geoactivity.v1"
+    geoactivity_group_pattern: str = "diddimap-{producer}-v1"
+    geoactivity_dead_letter_pattern: str = "diddimap.{producer}-dead-letter.v1"
+    geoactivity_batch_size: int = 100
+    geoactivity_block_ms: int = 5000
+    geoactivity_maintenance_seconds: int = 600
     # who may ask traffic=true on POST /route: off, log (warn only) or enforce (ticket 380)
     traffic_token_mode: Literal["off", "log", "enforce"] = "log"
     google_maps_api_key: str | None = None
