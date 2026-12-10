@@ -15,6 +15,7 @@ from app.modules.routing.infrastructure.provider_factory import (
     build_traffic_estimator,
     choose_traffic_provider,
 )
+from app.modules.routing.presentation.traffic_access import check_traffic_access
 from app.modules.routing.presentation.use_case_factory import build_calculate_route
 from app.modules.routing.presentation.schemas import (
     PriceSchema,
@@ -49,7 +50,11 @@ async def _traffic_result(payload: RouteRequestSchema, request_dto: RouteRequest
     return await EstimateTraffic(estimator).execute(request_dto)
 
 
-@router.post("/route", response_model=RouteResponseSchema)
+@router.post(
+    "/route",
+    response_model=RouteResponseSchema,
+    dependencies=[Depends(check_traffic_access)],
+)
 async def calculate_route(
     payload: RouteRequestSchema,
     use_case: CalculateRoute = Depends(get_calculate_route_use_case),
