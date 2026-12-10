@@ -8,6 +8,8 @@ from app.modules.heatmap.application.ports.geo_activity_repository import (
     GeoActivityRepository,
     HeatmapQuery,
     HeatmapRow,
+    HourlyTotal,
+    ZoneWindowTotal,
 )
 from app.modules.heatmap.domain.entities.batch import ValidBatch
 from app.modules.heatmap.infrastructure.persistence.models import GeoActivityRawORM
@@ -120,6 +122,67 @@ class SQLAlchemyGeoActivityRepository(GeoActivityRepository):
     async def last_window(self, producers: list[str]) -> datetime | None:
         result = await self.session.execute(
             text("SELECT max(window_start) FROM geo_activity_raw WHERE producer = ANY(:p)"),
+            {"p": producers},
+        )
+        return result.scalar_one_or_none()
+
+    async def zone_window_totals(
+        self, zone_ids: list[int], producers: list[str], start: datetime, end: datetime
+    ) -> list[ZoneWindowTotal]:
+        result = await self.session.execute(
+            text(
+                """
+                SELECT zc.zone_id, r.window_start, r.kind, SUM(r.count)::bigint AS total
+                FROM geo_activity_raw r JOIN zone_cells zc ON zc.cell = r.cell
+                WHERE zc.zone_id = ANY(:ids) AND r.producer = ANY(:producers)
+                  AND r.window_start >= :start AND r.window_start < :end
+                GROUP BY zc.zone_id, r.window_start, r.kind
+                """
+            ),
+            {"ids": zone_ids, "producers": producers, "start": start, "end": end},
+        )
+        return [ZoneWindowTotal(row.zone_id, row.window_start, row.kind, int(row.total)) for row in result]
+
+    async def zone_cells(self, zone_ids: list[int]) -> dict[int, list[str]]:
+        result = await self.session.execute(
+            text("SELECT zone_id, cell FROM zone_cells WHERE zone_id = ANY(:ids)"), {"ids": zone_ids}
+        )
+        cells: dict[int, list[str]] = {zone_id: [] for zone_id in zone_ids}
+        for row in result:
+            cells[row.zone_id].append(row.cell)
+        return cells
+
+    async def hourly_totals(
+        self, cells: list[str], hours: list[datetime], producers: list[str]
+    ) -> list[HourlyTotal]:
+        if not cells or not hours:
+            return []
+        result = await self.session.execute(
+            text(
+                """
+                SELECT cell, hour_start, kind, subtype, SUM(total)::bigint AS total,
+                       SUM(samples)::int AS samples
+                FROM geo_activity_hourly
+                WHERE hour_start = ANY(:hours) AND cell = ANY(:cells) AND producer = ANY(:producers)
+                GROUP BY cell, hour_start, kind, subtype
+                """
+            ),
+            {"hours": hours, "cells": cells, "producers": producers},
+        )
+        return [
+            HourlyTotal(row.cell, row.hour_start, row.kind, row.subtype, int(row.total), int(row.samples))
+            for row in result
+        ]
+
+    async def last_window_end(self, producers: list[str]) -> datetime | None:
+        result = await self.session.execute(
+            text(
+                """
+                SELECT window_start + make_interval(secs => window_seconds)
+                FROM geo_activity_raw WHERE producer = ANY(:p)
+                ORDER BY window_start DESC LIMIT 1
+                """
+            ),
             {"p": producers},
         )
         return result.scalar_one_or_none()
