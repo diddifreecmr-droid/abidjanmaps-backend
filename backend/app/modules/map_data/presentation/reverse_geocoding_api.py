@@ -7,6 +7,9 @@ The router is mounted by places_api.py, so the app wiring does not change.
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.map_data.infrastructure.persistence.address_repository import (
+    SQLAlchemyAddressRepository,
+)
 from app.modules.map_data.infrastructure.persistence.place_repository import (
     SQLAlchemyPlaceRepository,
 )
@@ -25,25 +28,47 @@ router = APIRouter(tags=["geocoding"])
 # Only zones of this type are shown publicly (names of areas). no_go and service_area stay private.
 PUBLIC_ZONE_TYPES = ["region"]
 
+# An address point further than this is not "the address of the point" (ticket 386).
+ADDRESS_RADIUS_M = 50
+
 
 def build_address(
-    places: list[dict], road: dict | None, zones: list[dict]
+    places: list[dict], road: dict | None, zones: list[dict], address: dict | None = None
 ) -> dict:
-    """One readable address from what the database holds.
+    """One readable address.
 
-    The database has no house numbers, so the address is: nearest landmark, nearest street,
-    commune. `precision` says how good it is: street, landmark, zone or none.
+    Best case: a real address point (house number + street) within ADDRESS_RADIUS_M.
+    Otherwise: nearest landmark, nearest street and commune. `precision` says which:
+    address, street, landmark, zone or none.
     """
-    street = road["name"] if road else None
-    landmark = places[0]["name"] if places else None
     commune = zones[0]["name"] if zones else None
-    parts = [f"Près de {landmark}" if landmark else None, street, commune]
-    precision = "street" if street else "landmark" if landmark else "zone" if commune else "none"
+    landmark = places[0]["name"] if places else None
+    if address:
+        street = address["street"]
+        house_number = address["house_number"]
+        precision = "address"
+        formatted = ", ".join(
+            part
+            for part in (
+                f"{house_number} {street}",
+                address.get("suburb"),
+                commune or address.get("city"),
+            )
+            if part
+        )
+        street_distance = address["distance_m"]
+    else:
+        street = road["name"] if road else None
+        house_number = None
+        precision = "street" if street else "landmark" if landmark else "zone" if commune else "none"
+        parts = [f"Près de {landmark}" if landmark else None, street, commune]
+        formatted = ", ".join(part for part in parts if part) or None
+        street_distance = road["distance_m"] if road else None
     return {
-        "formatted": ", ".join(part for part in parts if part) or None,
-        "house_number": None,  # not in the data yet (ticket 386)
+        "formatted": formatted,
+        "house_number": house_number,
         "street": street,
-        "street_distance_m": road["distance_m"] if road else None,
+        "street_distance_m": street_distance,
         "landmark": landmark,
         "landmark_distance_m": places[0]["distance_m"] if places else None,
         "commune": commune,
@@ -66,6 +91,22 @@ async def reverse_geocoding(
     roads = await SQLAlchemyRoadRepository(session).nearby(
         lat=lat, lng=lng, radius_m=radius_m, limit=1
     )
+
+    nearest_address = await SQLAlchemyAddressRepository(session).nearby(
+        lat=lat, lng=lng, radius_m=ADDRESS_RADIUS_M, limit=1
+    )
+    address_item = None
+    if nearest_address:
+        row, distance = nearest_address[0]
+        address_item = {
+            "id": row.id,
+            "house_number": row.house_number,
+            "street": row.street,
+            "suburb": row.suburb,
+            "city": row.city,
+            "distance_m": round(distance, 1),
+            "source": row.source,
+        }
 
     place_items = []
     for place, distance in places:
@@ -102,7 +143,8 @@ async def reverse_geocoding(
     return {
         "status": "ok",
         "query": {"lat": lat, "lng": lng, "radius_m": radius_m},
-        "address": build_address(place_items, road_item, zone_items),
+        "address": build_address(place_items, road_item, zone_items, address_item),
+        "nearest_address": address_item,
         "places": place_items,
         "road": road_item,
         "zones": zone_items,

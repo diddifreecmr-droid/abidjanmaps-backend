@@ -37,6 +37,18 @@ class FakeRoads:
         return FakeRoads.items
 
 
+class FakeAddresses:
+    items: list = []
+    seen: dict = {}
+
+    def __init__(self, session) -> None:
+        pass
+
+    async def nearby(self, **kwargs):
+        FakeAddresses.seen = kwargs
+        return FakeAddresses.items
+
+
 class FakeZones:
     answer: list = []
     error: Exception | None = None
@@ -53,6 +65,7 @@ class FakeZones:
 def client(monkeypatch):
     monkeypatch.setattr(reverse_module, "SQLAlchemyPlaceRepository", FakePlaces)
     monkeypatch.setattr(reverse_module, "SQLAlchemyRoadRepository", FakeRoads)
+    monkeypatch.setattr(reverse_module, "SQLAlchemyAddressRepository", FakeAddresses)
 
     async def fake_location(place, session):
         return {"lat": place.lat, "lng": place.lng}
@@ -68,7 +81,8 @@ def client(monkeypatch):
 
     app.dependency_overrides[reverse_module.get_async_session] = fake_session
     app.dependency_overrides[get_zone_service] = lambda: FakeZones()
-    FakePlaces.items, FakeRoads.items, FakeZones.answer, FakeZones.error = [], [], [], None
+    FakePlaces.items, FakeRoads.items, FakeAddresses.items = [], [], []
+    FakeZones.answer, FakeZones.error = [], None
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -162,3 +176,32 @@ def test_address_precision_goes_down_with_the_data(client):
 
     FakePlaces.items = [_place(1, "Marché", 5.0)]
     assert client.get(URL, params={"lat": 5.3, "lng": -4.0}).json()["address"]["precision"] == "landmark"
+
+
+def _address(distance=12.0, number="39", street="Boulevard Hassan II"):
+    row = SimpleNamespace(
+        id=5, house_number=number, street=street, suburb=None, city="Cocody", source="MCLU/PADA"
+    )
+    return row, distance
+
+
+def test_a_real_address_beats_the_landmark_and_street(client):
+    FakeAddresses.items = [_address()]
+    FakePlaces.items = [_place(1, "Marché", 5.0)]
+    FakeRoads.items = [(SimpleNamespace(id=9, name="Autre rue"), 20.0)]
+    FakeZones.answer = [SimpleNamespace(slug="abidjan-cocody", name="Cocody", type="region")]
+
+    body = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()
+
+    assert body["address"]["precision"] == "address"
+    assert body["address"]["formatted"] == "39 Boulevard Hassan II, Cocody"
+    assert body["address"]["house_number"] == "39" and body["address"]["street"] == "Boulevard Hassan II"
+    assert body["address"]["street_distance_m"] == 12.0
+    assert body["nearest_address"]["source"] == "MCLU/PADA"
+    assert FakeAddresses.seen == {"lat": 5.33, "lng": -4.02, "radius_m": 50, "limit": 1}
+
+
+def test_no_address_point_means_no_nearest_address(client):
+    body = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()
+
+    assert body["nearest_address"] is None and body["address"]["house_number"] is None
