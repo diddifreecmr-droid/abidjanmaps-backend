@@ -205,3 +205,25 @@ def test_no_address_point_means_no_nearest_address(client):
     body = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()
 
     assert body["nearest_address"] is None and body["address"]["house_number"] is None
+
+
+def test_a_suburb_equal_to_the_commune_is_said_once(client):
+    row, distance = _address()
+    row.suburb = "cocody"
+    FakeAddresses.items = [(row, distance)]
+    FakeZones.answer = [SimpleNamespace(slug="abidjan-cocody", name="Cocody", type="region")]
+
+    address = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()["address"]
+
+    assert address["formatted"] == "39 Boulevard Hassan II, cocody"
+
+
+def test_a_different_suburb_is_kept(client):
+    row, distance = _address()
+    row.suburb = "Riviera"
+    FakeAddresses.items = [(row, distance)]
+    FakeZones.answer = [SimpleNamespace(slug="abidjan-cocody", name="Cocody", type="region")]
+
+    address = client.get(URL, params={"lat": 5.33, "lng": -4.02}).json()["address"]
+
+    assert address["formatted"] == "39 Boulevard Hassan II, Riviera, Cocody"
