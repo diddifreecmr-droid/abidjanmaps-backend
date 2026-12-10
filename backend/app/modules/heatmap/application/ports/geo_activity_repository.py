@@ -25,6 +25,26 @@ class HeatmapRow:
     supply: float | None
 
 
+@dataclass(frozen=True)
+class ZoneWindowTotal:
+    """Total of one kind for one zone in one window (all cells of the zone, all subtypes)."""
+
+    zone_id: int
+    window_start: datetime
+    kind: str
+    total: int
+
+
+@dataclass(frozen=True)
+class HourlyTotal:
+    cell: str  # res 8
+    hour_start: datetime
+    kind: str
+    subtype: str
+    total: int
+    samples: int
+
+
 class GeoActivityRepository(ABC):
     @abstractmethod
     async def add_batch(self, batch: ValidBatch) -> int:
@@ -41,6 +61,28 @@ class GeoActivityRepository(ABC):
     @abstractmethod
     async def last_window(self, producers: list[str]) -> datetime | None:
         """Most recent window stored (for `as_of`)."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def zone_window_totals(
+        self, zone_ids: list[int], producers: list[str], start: datetime, end: datetime
+    ) -> list[ZoneWindowTotal]:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def zone_cells(self, zone_ids: list[int]) -> dict[int, list[str]]:
+        """Res-9 cells of each zone."""
+        raise NotImplementedError
+
+    @abstractmethod
+    async def hourly_totals(
+        self, cells: list[str], hours: list[datetime], producers: list[str]
+    ) -> list[HourlyTotal]:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def last_window_end(self, producers: list[str]) -> datetime | None:
+        """End (start + length) of the newest window stored."""
         raise NotImplementedError
 
     @abstractmethod

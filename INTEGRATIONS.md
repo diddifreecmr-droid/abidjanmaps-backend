@@ -14,6 +14,7 @@ All paths below are under the prefix `/api/v1` (`backend/app/main.py`).
 |---|---|---|---|
 | `GET /health`, `GET /db-health` | none | `diddi-admin` (`backend/app/modules/integrations/adapters.py`, `/api/v1/health`; probe in `backend/app/modules/health/router.py`); `diddi-observe` lists `diddimap` as "inventoried", metrics and OTLP disabled (`registry/services.json`) | `backend/app/shared/presentation/health_api.py`, `db_health_api.py` |
 | `GET /heatmap` (ticket 368) | admin token or S2S scope `diddimap:heatmap:read` | none yet; planned: `diddi-admin` (backoffice) | `backend/app/modules/heatmap/presentation/api.py` |
+| `GET /zones/{id}/pressure`, `POST /pressure/lookup` (ticket 369) | S2S scope `diddimap:pressure:read` or admin token | none yet; planned: `diddi-go-backend`, `diddi-send`, `diddifood-backend` (their own surge rules), `diddi-admin` | `backend/app/modules/heatmap/presentation/pressure_api.py` |
 | `GET /health/ready` | none | none yet (Redis readiness, 503 when the shared Redis is down) | `backend/app/modules/heatmap/presentation/api.py` |
 | `GET /errors/catalog` | none | not verified | `backend/app/shared/presentation/error_catalog_api.py` |
 | `POST /route` (route + price estimate) | none, except `traffic=true`: service token with scope `diddimap:routing:read` + `X-Client-ID` when `TRAFFIC_TOKEN_MODE=enforce` (default `log`: only warns), ticket 380 | `diddi-go-backend` (`app_base/modules/ride/infra/routing_client.py`, `estimate`); `diddi-send` (`app/modules/delivery/infra/diddimap_http_client.py`, `quote_route`) | `backend/app/modules/routing/presentation/route_api.py` |
@@ -127,3 +128,9 @@ No OpenTelemetry, no Prometheus `/metrics`, no Loki client in this repo. Logs go
 - **DiddiObserve**: `diddimap` is only inventoried; this repo exposes no `/metrics` and no OTLP export.
 - **Staging URL scheme.** Docs and DiddiAdmin's example use `http://abidjanmaps-backend-staging.diddifree.com`; DiddiSend's default uses `https://`. Tester check 2026-11-24 (ticket 012): both schemes answer 200 on staging. DiddiGo uses `http://`, so its static token travels in clear (PM ticket 010).
 - Root docs (`FRONTEND_BRIEFING.md`, `PHASE_STATUS.md`, `DEPLOYMENT.md`, `guide.txt`) were only skimmed; `.env` files were not opened. Env var names come from `backend/app/shared/configuration/settings.py`, `backend/.env.example` (names only) and the compose files.
+
+### How a module should use the zone pressure (ticket 369)
+- DiddiMap gives a **neutral signal**, never a price or multiplier. Thresholds, caps, hysteresis and the kill switch are the module's own rules.
+- Ask `GET /api/v1/zones/{id}/pressure?service=go|send|food&window_minutes=5` (or `POST /api/v1/pressure/lookup` with `zone_ids` or `points`, up to 100) with a service token of scope `diddimap:pressure:read` and `X-Client-ID`. Answers carry `Cache-Control: max-age=30`: fetch every 30 to 60 seconds and keep the answer in memory; do not call per quote.
+- Read `demand`, `supply`, `ratio` (null when `supply_zero` is true: treat as maximum pressure only if your rules say so), `ratio_smoothed` (steadier, prefer it for rules), `vs_baseline` (null until 4 weeks of history), `samples` and `confidence`.
+- **No surge when the answer is missing, `stale` is true, or `confidence` is `low`.** Lock the multiplier for the life of a quote.

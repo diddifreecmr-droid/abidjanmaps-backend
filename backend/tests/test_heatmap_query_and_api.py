@@ -51,6 +51,18 @@ class FakeRepo(GeoActivityRepository):
     async def last_window(self, producers):
         return NOW - timedelta(minutes=1)
 
+    async def zone_window_totals(self, zone_ids, producers, start, end):
+        return []
+
+    async def zone_cells(self, zone_ids):
+        return {z: [] for z in zone_ids}
+
+    async def hourly_totals(self, cells, hours, producers):
+        return []
+
+    async def last_window_end(self, producers):
+        return NOW
+
     async def last_rolled_hour(self):
         return self.last_rolled
 

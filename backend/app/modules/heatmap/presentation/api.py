@@ -13,10 +13,12 @@ from app.modules.heatmap.application.use_cases.query_heatmap import (
     QueryHeatmap,
 )
 from app.modules.heatmap.presentation.dependencies import get_query_heatmap, require_heatmap_reader
+from app.modules.heatmap.presentation.pressure_api import router as pressure_router
 from app.modules.heatmap.presentation.schemas import HeatmapCellSchema, HeatmapResponseSchema
 from app.shared.configuration.settings import settings
 
 router = APIRouter(tags=["heatmap"])
+router.include_router(pressure_router)
 logger = logging.getLogger("abidjanmaps.geo_activity")
 
 
