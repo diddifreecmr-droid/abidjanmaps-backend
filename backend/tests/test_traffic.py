@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import asyncio
 import logging
 
@@ -65,7 +66,15 @@ class FixedEstimator(TrafficEstimator):
         self.calls += 1
         if self.duration_s is None:
             return None
-        return TrafficEstimate(duration_s=self.duration_s, free_flow_duration_s=self.free_flow_s)
+        return TrafficEstimate(
+            duration_s=self.duration_s,
+            free_flow_duration_s=self.free_flow_s,
+            source="fake",
+            measured_at=MEASURED_AT,
+        )
+
+
+MEASURED_AT = datetime(2026, 12, 11, 12, 24, 11, tzinfo=timezone.utc)
 
 
 @pytest.fixture(autouse=True)
@@ -91,6 +100,7 @@ def test_without_traffic_the_answer_is_the_same_plus_two_null_fields() -> None:
     assert body["route"]["duration_s"] == 360
     assert body["traffic_duration_s"] is None
     assert body["traffic_delay_ratio"] is None
+    assert body["traffic_source"] is None and body["traffic_measured_at"] is None
     assert body["traffic_status"] == "not_requested"
 
 
@@ -105,6 +115,8 @@ def test_traffic_time_comes_next_to_the_normal_time(monkeypatch) -> None:
     assert body["traffic_duration_s"] == 540
     assert body["traffic_free_flow_duration_s"] == 450
     assert body["traffic_delay_ratio"] == 1.2  # 540 / 450, Google vs Google, NOT 540 / 360
+    assert body["traffic_source"] == "fake"
+    assert body["traffic_measured_at"] == "2026-12-11T12:24:11Z"
     assert body["traffic_status"] == "ok"
     assert body["price"]["amount"] == 1100  # price logic untouched
 
@@ -202,7 +214,9 @@ def test_google_request_shape_and_duration_parsing(monkeypatch) -> None:
 
     estimate = asyncio.run(_google(monkeypatch, handler).estimate(START, END, "car"))
 
-    assert estimate == TrafficEstimate(duration_s=480, free_flow_duration_s=400)
+    assert estimate.duration_s == 480 and estimate.free_flow_duration_s == 400
+    assert estimate.source == "google"
+    assert abs((datetime.now(timezone.utc) - estimate.measured_at).total_seconds()) < 5
     request = seen[0]
     assert str(request.url) == "https://routes.test/directions/v2:computeRoutes"
     assert request.headers["X-Goog-FieldMask"] == "routes.duration,routes.staticDuration"
