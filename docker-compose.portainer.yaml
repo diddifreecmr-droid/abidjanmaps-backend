@@ -119,6 +119,26 @@ services:
       retries: 3
       start_period: 40s
 
+  # 48h traffic baseline (ticket 484 follow-up): one round per hour, state kept in the
+  # baseline_data volume so a restart resumes. Data: /data/traffic_baseline.csv.
+  # Remove this service and the volume when the file has been collected.
+  traffic-baseline:
+    build:
+      context: ./tools
+      dockerfile: Dockerfile.traffic-baseline
+    restart: unless-stopped
+    environment:
+      BASELINE_URL: http://backend:8000/api/v1/route
+      BASELINE_DATA_DIR: /data
+      BASELINE_ROUNDS: ${BASELINE_ROUNDS:-48}
+      DIDDIMAP_TOKEN: ${DIDDIMAP_TOKEN:-}
+      DIDDIMAP_CLIENT_ID: ${DIDDIMAP_CLIENT_ID:-}
+    volumes:
+      - baseline_data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+
   map-validation:
     build:
       context: ./backend
@@ -138,6 +158,7 @@ services:
 
 volumes:
   postgis_data:
+  baseline_data:
 
 networks:
   nginx-proxy-manager_default:

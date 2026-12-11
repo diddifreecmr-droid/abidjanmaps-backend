@@ -10,7 +10,7 @@ time. After a stop (container off, machine off):
     next one an hour later.
 When the 48 rounds are done it idles (so a restart policy does not loop) until you stop it.
 
-  python tools/traffic_baseline.py --data-dir data     # 48 rounds, one per hour
+  python tools/traffic_baseline.py --data-dir data     # 48 rounds, one per hour (in staging: service traffic-baseline)
   python tools/traffic_baseline.py --once --data-dir data
 
 Files in --data-dir: traffic_baseline.csv (the data) and traffic_baseline_state.json.
