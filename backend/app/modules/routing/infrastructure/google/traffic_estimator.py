@@ -30,12 +30,12 @@ class GoogleTrafficEstimator(TrafficEstimator):
             return None
         started = time.perf_counter()
         try:
-            duration_s = await self._client.traffic_duration_s(start, end, travel_mode)
+            duration_s, free_flow_s = await self._client.traffic_durations(start, end, travel_mode)
         except GoogleRoutesError as exc:
             self._log(exc.reason, started)
             return None
         self._log("ok", started)
-        return TrafficEstimate(duration_s=duration_s)
+        return TrafficEstimate(duration_s=duration_s, free_flow_duration_s=free_flow_s)
 
     @staticmethod
     def _log(outcome: str, started: float) -> None:

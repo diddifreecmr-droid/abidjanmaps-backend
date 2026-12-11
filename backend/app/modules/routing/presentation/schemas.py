@@ -47,7 +47,10 @@ class RouteResponseSchema(BaseModel):
     route: RouteSchema
     price: PriceSchema
     traffic_duration_s: int | None = None
-    # traffic_duration_s / route.duration_s, 2 decimals; null unless traffic_status is "ok"
+    # Google time without traffic, same route as traffic_duration_s (not the OSRM duration)
+    traffic_free_flow_duration_s: int | None = None
+    # traffic_duration_s / traffic_free_flow_duration_s (Google vs Google), 2 decimals;
+    # null unless traffic_status is "ok" and the free-flow time is known
     traffic_delay_ratio: float | None = None
     # toll on the route (OSRM geometry only): null = unknown, not "no toll". Not added to price.
     toll_present: bool | None = None

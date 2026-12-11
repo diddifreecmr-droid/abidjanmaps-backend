@@ -9,6 +9,7 @@ from app.modules.routing.domain.entities.coordinate import Coordinate
 class TrafficResult:
     duration_s: int | None
     status: str  # "ok" | "unavailable" | "not_requested"
+    free_flow_duration_s: int | None = None
 
 
 NOT_REQUESTED = TrafficResult(duration_s=None, status="not_requested")
@@ -31,4 +32,8 @@ class EstimateTraffic:
             return TrafficResult(duration_s=None, status="unavailable")
         if estimate is None:
             return TrafficResult(duration_s=None, status="unavailable")
-        return TrafficResult(duration_s=estimate.duration_s, status="ok")
+        return TrafficResult(
+            duration_s=estimate.duration_s,
+            status="ok",
+            free_flow_duration_s=estimate.free_flow_duration_s,
+        )
