@@ -56,13 +56,16 @@ class FakeCoverage:
 
 
 class FixedEstimator(TrafficEstimator):
-    def __init__(self, duration_s: int | None) -> None:
+    def __init__(self, duration_s: int | None, free_flow_s: int | None = None) -> None:
         self.duration_s = duration_s
+        self.free_flow_s = free_flow_s
         self.calls = 0
 
     async def estimate(self, start, end, profile):
         self.calls += 1
-        return None if self.duration_s is None else TrafficEstimate(duration_s=self.duration_s)
+        if self.duration_s is None:
+            return None
+        return TrafficEstimate(duration_s=self.duration_s, free_flow_duration_s=self.free_flow_s)
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +95,7 @@ def test_without_traffic_the_answer_is_the_same_plus_two_null_fields() -> None:
 
 
 def test_traffic_time_comes_next_to_the_normal_time(monkeypatch) -> None:
-    estimator = FixedEstimator(540)
+    estimator = FixedEstimator(540, free_flow_s=450)
     _register(monkeypatch, "fake", estimator)
     monkeypatch.setattr(settings, "traffic_provider", "fake")
 
@@ -100,7 +103,8 @@ def test_traffic_time_comes_next_to_the_normal_time(monkeypatch) -> None:
 
     assert body["route"]["duration_s"] == 360  # normal time untouched
     assert body["traffic_duration_s"] == 540
-    assert body["traffic_delay_ratio"] == 1.5  # 540 / 360
+    assert body["traffic_free_flow_duration_s"] == 450
+    assert body["traffic_delay_ratio"] == 1.2  # 540 / 450, Google vs Google, NOT 540 / 360
     assert body["traffic_status"] == "ok"
     assert body["price"]["amount"] == 1100  # price logic untouched
 
@@ -178,19 +182,30 @@ def _google(monkeypatch, handler) -> GoogleTrafficEstimator:
     )
 
 
+def test_ratio_is_null_when_google_gives_no_free_flow_time(monkeypatch) -> None:
+    _register(monkeypatch, "fake", FixedEstimator(540))  # no free-flow time
+    monkeypatch.setattr(settings, "traffic_provider", "fake")
+
+    body = client.post("/api/v1/route", json={**BODY, "traffic": True}).json()
+
+    assert body["traffic_duration_s"] == 540
+    assert body["traffic_free_flow_duration_s"] is None
+    assert body["traffic_delay_ratio"] is None  # never falls back on the OSRM duration
+
+
 def test_google_request_shape_and_duration_parsing(monkeypatch) -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={"routes": [{"duration": "480s"}]})
+        return httpx.Response(200, json={"routes": [{"duration": "480s", "staticDuration": "400s"}]})
 
     estimate = asyncio.run(_google(monkeypatch, handler).estimate(START, END, "car"))
 
-    assert estimate == TrafficEstimate(duration_s=480)
+    assert estimate == TrafficEstimate(duration_s=480, free_flow_duration_s=400)
     request = seen[0]
     assert str(request.url) == "https://routes.test/directions/v2:computeRoutes"
-    assert request.headers["X-Goog-FieldMask"] == "routes.duration"  # cheapest: one field
+    assert request.headers["X-Goog-FieldMask"] == "routes.duration,routes.staticDuration"
     assert request.headers["X-Goog-Api-Key"] == KEY
     assert KEY not in str(request.url)
     sent = request.read().decode()

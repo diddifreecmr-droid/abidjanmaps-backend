@@ -9,6 +9,8 @@ class TrafficEstimate:
     """Duration of a trip with traffic taken into account, in seconds."""
 
     duration_s: int
+    # Same route, same call, without traffic (Google staticDuration). None when not given.
+    free_flow_duration_s: int | None = None
 
 
 class TrafficEstimator(ABC):

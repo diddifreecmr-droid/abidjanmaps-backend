@@ -73,10 +73,12 @@ async def _toll_info(lookup: TollLookup, route) -> tuple[bool | None, int | None
     return present, settings.toll_amount_xof if present else 0
 
 
-def _delay_ratio(traffic_duration_s: int | None, duration_s: int) -> float | None:
-    if traffic_duration_s is None or duration_s <= 0:
+def _delay_ratio(traffic_duration_s: int | None, free_flow_duration_s: int | None) -> float | None:
+    # Both times come from Google for the same route. The OSRM duration is NOT used: it is
+    # about 35% optimistic, which made every ratio look like a jam (ticket 484).
+    if traffic_duration_s is None or not free_flow_duration_s or free_flow_duration_s <= 0:
         return None
-    return round(traffic_duration_s / duration_s, 2)
+    return round(traffic_duration_s / free_flow_duration_s, 2)
 
 
 @router.post(
@@ -109,7 +111,8 @@ async def calculate_route(
         ),
         price=PriceSchema(amount=price.amount, currency=price.currency),
         traffic_duration_s=traffic.duration_s,
-        traffic_delay_ratio=_delay_ratio(traffic.duration_s, route.duration_s),
+        traffic_free_flow_duration_s=traffic.free_flow_duration_s,
+        traffic_delay_ratio=_delay_ratio(traffic.duration_s, traffic.free_flow_duration_s),
         toll_present=toll_present,
         toll_amount_xof=toll_amount_xof,
         traffic_status=traffic.status,

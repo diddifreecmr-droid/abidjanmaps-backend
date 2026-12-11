@@ -75,10 +75,12 @@ class GoogleRoutesClient:
             raise GoogleRoutesError("bad_request")
         return response
 
-    async def traffic_duration_s(self, start: Coordinate, end: Coordinate, travel_mode: str) -> int:
-        """Duration in seconds with live traffic (TRAFFIC_AWARE). Only this field is asked for."""
+    async def traffic_durations(
+        self, start: Coordinate, end: Coordinate, travel_mode: str
+    ) -> tuple[int, int | None]:
+        """(with traffic, without traffic) in seconds, for the same route, in one call."""
         body = self._body(start, end, travel_mode, "TRAFFIC_AWARE")
-        return _parse_duration(await self._post(body, "routes.duration"))
+        return _parse_durations(await self._post(body, "routes.duration,routes.staticDuration"))
 
     async def compute_routes(
         self, start: Coordinate, end: Coordinate, travel_mode: str, *, alternatives: bool
@@ -120,14 +122,12 @@ def _parse_routes(response: httpx.Response) -> list[GoogleRoute]:
     return routes
 
 
-def _parse_duration(response: httpx.Response) -> int:
+def _parse_durations(response: httpx.Response) -> tuple[int, int | None]:
     try:
         routes = response.json().get("routes") or []
-        raw = routes[0]["duration"]
-        # Google gives durations as a string of seconds, for example "480s".
-        seconds = float(str(raw).removesuffix("s"))
+        first = routes[0]
+        traffic = _seconds(first["duration"])
+        static = _seconds(first["staticDuration"]) if "staticDuration" in first else None
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise GoogleRoutesError("invalid_response") from exc
-    if seconds < 0:
-        raise GoogleRoutesError("invalid_response")
-    return round(seconds)
+    return traffic, static
