@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 
 from app.modules.routing.domain.entities.coordinate import Coordinate
 
@@ -11,6 +12,10 @@ class TrafficEstimate:
     duration_s: int
     # Same route, same call, without traffic (Google staticDuration). None when not given.
     free_flow_duration_s: int | None = None
+    # Where the number comes from and WHEN it was measured: the time of the call to the
+    # provider (UTC), kept inside the cached value, so a cache read does not renew it.
+    source: str | None = None
+    measured_at: datetime | None = None
 
 
 class TrafficEstimator(ABC):

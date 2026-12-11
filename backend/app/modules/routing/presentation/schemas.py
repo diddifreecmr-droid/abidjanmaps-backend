@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -49,6 +50,10 @@ class RouteResponseSchema(BaseModel):
     traffic_duration_s: int | None = None
     # Google time without traffic, same route as traffic_duration_s (not the OSRM duration)
     traffic_free_flow_duration_s: int | None = None
+    # Who gave the traffic time ("google") and when the provider was called (UTC). Inside the
+    # 300 s cache this stays the time of the original call. Null unless traffic_status is "ok".
+    traffic_source: str | None = None
+    traffic_measured_at: datetime | None = None
     # traffic_duration_s / traffic_free_flow_duration_s (Google vs Google), 2 decimals;
     # null unless traffic_status is "ok" and the free-flow time is known
     traffic_delay_ratio: float | None = None

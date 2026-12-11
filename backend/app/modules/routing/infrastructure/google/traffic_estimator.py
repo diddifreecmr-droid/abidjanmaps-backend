@@ -1,5 +1,6 @@
 import logging
 import time
+from datetime import datetime, timezone
 
 from app.modules.routing.application.ports.traffic_estimator import (
     TrafficEstimate,
@@ -35,7 +36,12 @@ class GoogleTrafficEstimator(TrafficEstimator):
             self._log(exc.reason, started)
             return None
         self._log("ok", started)
-        return TrafficEstimate(duration_s=duration_s, free_flow_duration_s=free_flow_s)
+        return TrafficEstimate(
+            duration_s=duration_s,
+            free_flow_duration_s=free_flow_s,
+            source="google",
+            measured_at=datetime.now(timezone.utc),
+        )
 
     @staticmethod
     def _log(outcome: str, started: float) -> None:

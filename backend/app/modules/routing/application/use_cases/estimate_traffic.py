@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 from app.modules.routing.application.dto import RouteRequestDTO
 from app.modules.routing.application.ports.traffic_estimator import TrafficEstimator
@@ -10,6 +11,8 @@ class TrafficResult:
     duration_s: int | None
     status: str  # "ok" | "unavailable" | "not_requested"
     free_flow_duration_s: int | None = None
+    source: str | None = None
+    measured_at: datetime | None = None
 
 
 NOT_REQUESTED = TrafficResult(duration_s=None, status="not_requested")
@@ -36,4 +39,6 @@ class EstimateTraffic:
             duration_s=estimate.duration_s,
             status="ok",
             free_flow_duration_s=estimate.free_flow_duration_s,
+            source=estimate.source,
+            measured_at=estimate.measured_at,
         )

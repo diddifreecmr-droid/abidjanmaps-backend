@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import asyncio
 
 import pytest
@@ -50,6 +51,40 @@ def _cached(inner, clock=None, max_entries=100, ttl=300.0, negative=30.0) -> Cac
         ttl_s=ttl,
         negative_ttl_s=negative,
     )
+
+
+class StampingEstimator(TrafficEstimator):
+    """Gives every real call its own measured_at, like the Google estimator does."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def estimate(self, start, end, profile):
+        self.calls += 1
+        return TrafficEstimate(
+            duration_s=600,
+            source="google",
+            measured_at=datetime(2026, 12, 11, 12, 0, self.calls, tzinfo=timezone.utc),
+        )
+
+
+def test_measured_at_stays_the_time_of_the_google_call_inside_the_cache() -> None:
+    clock, inner = Clock(), StampingEstimator()
+    cached = _cached(inner, clock, ttl=300)
+
+    async def run():
+        first = await cached.estimate(A, B, "car")
+        clock.now += 200
+        second = await cached.estimate(A, B, "car")  # cache read: same stamp
+        clock.now += 200  # 400 s after the first call: expired
+        third = await cached.estimate(A, B, "car")  # new Google call: new stamp
+        return first, second, third
+
+    first, second, third = asyncio.run(run())
+
+    assert second.measured_at == first.measured_at
+    assert third.measured_at > first.measured_at
+    assert inner.calls == 2
 
 
 def test_same_cells_reuse_one_google_call() -> None:
