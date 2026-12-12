@@ -60,6 +60,10 @@ class RouteResponseSchema(BaseModel):
     # toll on the route (OSRM geometry only): null = unknown, not "no toll". Not added to price.
     toll_present: bool | None = None
     toll_amount_xof: int | None = None
+    # Why the traffic time is missing when traffic_status is "unavailable" (quota, timeout,
+    # auth, server_error, network_error, bad_request, invalid_response, unsupported_profile).
+    # Null when the status is ok or not_requested, or when the cause is not known.
+    traffic_reason: str | None = None
     traffic_status: Literal["not_requested", "ok", "unavailable"] = "not_requested"
     provider: str = "osrm"
 

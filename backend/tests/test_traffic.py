@@ -7,7 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.modules.routing.application.ports.traffic_estimator import TrafficEstimate, TrafficEstimator
+from app.modules.routing.application.ports.traffic_estimator import (
+    TrafficEstimate,
+    TrafficEstimator,
+    TrafficUnavailable,
+)
 from app.modules.routing.application.use_cases.calculate_route import CalculateRoute
 from app.modules.routing.domain.entities.coordinate import Coordinate
 from app.modules.routing.domain.entities.price import Price
@@ -194,6 +198,32 @@ def _google(monkeypatch, handler) -> GoogleTrafficEstimator:
     )
 
 
+class FailingEstimator(TrafficEstimator):
+    async def estimate(self, start, end, profile):
+        return TrafficUnavailable(reason="quota")
+
+
+def test_unavailable_answer_says_why(monkeypatch) -> None:
+    _register(monkeypatch, "fake", FailingEstimator())
+    monkeypatch.setattr(settings, "traffic_provider", "fake")
+
+    body = client.post("/api/v1/route", json={**BODY, "traffic": True}).json()
+
+    assert body["traffic_status"] == "unavailable"
+    assert body["traffic_reason"] == "quota"
+    assert body["traffic_duration_s"] is None and body["traffic_measured_at"] is None
+
+
+def test_reason_is_null_when_ok_or_not_requested(monkeypatch) -> None:
+    _register(monkeypatch, "fake", FixedEstimator(540, free_flow_s=450))
+    monkeypatch.setattr(settings, "traffic_provider", "fake")
+
+    ok = client.post("/api/v1/route", json={**BODY, "traffic": True}).json()
+    plain = client.post("/api/v1/route", json=BODY).json()
+
+    assert ok["traffic_reason"] is None and plain["traffic_reason"] is None
+
+
 def test_ratio_is_null_when_google_gives_no_free_flow_time(monkeypatch) -> None:
     _register(monkeypatch, "fake", FixedEstimator(540))  # no free-flow time
     monkeypatch.setattr(settings, "traffic_provider", "fake")
@@ -243,7 +273,7 @@ def test_google_failures_give_no_estimate_and_a_logged_reason(
     estimator = _google(monkeypatch, lambda request: response)
 
     with caplog.at_level(logging.INFO, logger="abidjanmaps.google"):
-        assert asyncio.run(estimator.estimate(START, END, "car")) is None
+        assert asyncio.run(estimator.estimate(START, END, "car")) == TrafficUnavailable(reason)
 
     assert f"outcome={reason}" in caplog.text
     assert KEY not in caplog.text
@@ -254,7 +284,7 @@ def test_google_timeout_gives_no_estimate(monkeypatch, caplog) -> None:
         raise httpx.ReadTimeout("slow", request=request)
 
     with caplog.at_level(logging.INFO, logger="abidjanmaps.google"):
-        assert asyncio.run(_google(monkeypatch, handler).estimate(START, END, "car")) is None
+        assert asyncio.run(_google(monkeypatch, handler).estimate(START, END, "car")) == TrafficUnavailable("timeout")
 
     assert "outcome=timeout" in caplog.text
 
@@ -266,7 +296,7 @@ def test_motorcycle_is_unavailable_and_makes_no_call(monkeypatch) -> None:
         calls.append(request)
         return httpx.Response(200, json={"routes": [{"duration": "1s"}]})
 
-    assert asyncio.run(_google(monkeypatch, handler).estimate(START, END, "motorcycle")) is None
+    assert asyncio.run(_google(monkeypatch, handler).estimate(START, END, "motorcycle")) == TrafficUnavailable("unsupported_profile")
     assert calls == []
 
 

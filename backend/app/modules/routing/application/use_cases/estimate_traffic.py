@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.modules.routing.application.dto import RouteRequestDTO
-from app.modules.routing.application.ports.traffic_estimator import TrafficEstimator
+from app.modules.routing.application.ports.traffic_estimator import TrafficEstimator, TrafficUnavailable
 from app.modules.routing.domain.entities.coordinate import Coordinate
 
 
@@ -13,6 +13,8 @@ class TrafficResult:
     free_flow_duration_s: int | None = None
     source: str | None = None
     measured_at: datetime | None = None
+    # Short word when status is "unavailable": quota, timeout, auth, ... (null if unknown)
+    reason: str | None = None
 
 
 NOT_REQUESTED = TrafficResult(duration_s=None, status="not_requested")
@@ -33,6 +35,8 @@ class EstimateTraffic:
             estimate = await self.traffic_estimator.estimate(start, end, request.profile)
         except Exception:  # an estimator must never break the quote
             return TrafficResult(duration_s=None, status="unavailable")
+        if isinstance(estimate, TrafficUnavailable):
+            return TrafficResult(duration_s=None, status="unavailable", reason=estimate.reason)
         if estimate is None:
             return TrafficResult(duration_s=None, status="unavailable")
         return TrafficResult(

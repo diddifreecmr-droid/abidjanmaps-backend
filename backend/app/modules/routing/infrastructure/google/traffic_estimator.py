@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from app.modules.routing.application.ports.traffic_estimator import (
     TrafficEstimate,
     TrafficEstimator,
+    TrafficUnavailable,
 )
 from app.modules.routing.domain.entities.coordinate import Coordinate
 from app.modules.routing.infrastructure.google.routes_client import (
@@ -24,17 +25,19 @@ class GoogleTrafficEstimator(TrafficEstimator):
     def __init__(self, client: GoogleRoutesClient) -> None:
         self._client = client
 
-    async def estimate(self, start: Coordinate, end: Coordinate, profile: str) -> TrafficEstimate | None:
+    async def estimate(
+        self, start: Coordinate, end: Coordinate, profile: str
+    ) -> TrafficEstimate | TrafficUnavailable | None:
         travel_mode = _TRAVEL_MODES.get(profile)
         if travel_mode is None:
             logger.info("traffic.google.call outcome=unsupported_profile profile=%s", profile)
-            return None
+            return TrafficUnavailable(reason="unsupported_profile")
         started = time.perf_counter()
         try:
             duration_s, free_flow_s = await self._client.traffic_durations(start, end, travel_mode)
         except GoogleRoutesError as exc:
             self._log(exc.reason, started)
-            return None
+            return TrafficUnavailable(reason=exc.reason)
         self._log("ok", started)
         return TrafficEstimate(
             duration_s=duration_s,

@@ -15,6 +15,7 @@ import h3
 from app.modules.routing.application.ports.traffic_estimator import (
     TrafficEstimate,
     TrafficEstimator,
+    TrafficUnavailable,
 )
 from app.modules.routing.domain.entities.coordinate import Coordinate
 from app.shared.configuration.settings import Settings, settings as default_settings
@@ -26,13 +27,13 @@ class TtlCache:
     def __init__(self, max_entries: int, clock: Callable[[], float] = time.monotonic) -> None:
         self._max_entries = max_entries
         self._clock = clock
-        self._data: OrderedDict[tuple, tuple[float, TrafficEstimate | None]] = OrderedDict()
+        self._data: OrderedDict[tuple, tuple[float, TrafficEstimate | TrafficUnavailable | None]] = OrderedDict()
         self._in_flight: dict[tuple, asyncio.Future] = {}
 
     def __len__(self) -> int:
         return len(self._data)
 
-    def _fresh(self, key: tuple) -> tuple[bool, TrafficEstimate | None]:
+    def _fresh(self, key: tuple) -> tuple[bool, TrafficEstimate | TrafficUnavailable | None]:
         entry = self._data.get(key)
         if entry is None:
             return False, None
@@ -46,11 +47,11 @@ class TtlCache:
     async def get_or_compute(
         self,
         key: tuple,
-        compute: Callable[[], Awaitable[TrafficEstimate | None]],
+        compute: Callable[[], Awaitable[TrafficEstimate | TrafficUnavailable | None]],
         *,
         ttl_s: float,
         negative_ttl_s: float,
-    ) -> tuple[TrafficEstimate | None, str]:
+    ) -> tuple[TrafficEstimate | TrafficUnavailable | None, str]:
         """Return (value, outcome) with outcome hit, miss or coalesced."""
         found, value = self._fresh(key)
         if found:
@@ -69,7 +70,7 @@ class TtlCache:
             raise
         else:
             future.set_result(value)
-            ttl = ttl_s if value is not None else negative_ttl_s
+            ttl = ttl_s if isinstance(value, TrafficEstimate) else negative_ttl_s
             if ttl > 0:
                 self._data[key] = (self._clock() + ttl, value)
                 while len(self._data) > self._max_entries:
@@ -97,7 +98,7 @@ class CachedTrafficEstimator(TrafficEstimator):
         self._ttl_s = ttl_s
         self._negative_ttl_s = negative_ttl_s
 
-    async def estimate(self, start: Coordinate, end: Coordinate, profile: str) -> TrafficEstimate | None:
+    async def estimate(self, start: Coordinate, end: Coordinate, profile: str) -> TrafficEstimate | TrafficUnavailable | None:
         key = (
             self._provider,
             profile,
