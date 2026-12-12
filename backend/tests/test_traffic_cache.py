@@ -3,7 +3,11 @@ import asyncio
 
 import pytest
 
-from app.modules.routing.application.ports.traffic_estimator import TrafficEstimate, TrafficEstimator
+from app.modules.routing.application.ports.traffic_estimator import (
+    TrafficEstimate,
+    TrafficEstimator,
+    TrafficUnavailable,
+)
 from app.modules.routing.domain.entities.coordinate import Coordinate
 from app.modules.routing.infrastructure import traffic_cache
 from app.modules.routing.infrastructure.google.traffic_estimator import GoogleTrafficEstimator
@@ -51,6 +55,33 @@ def _cached(inner, clock=None, max_entries=100, ttl=300.0, negative=30.0) -> Cac
         ttl_s=ttl,
         negative_ttl_s=negative,
     )
+
+
+class QuotaEstimator(TrafficEstimator):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def estimate(self, start, end, profile):
+        self.calls += 1
+        return TrafficUnavailable(reason="quota")
+
+
+def test_a_refusal_keeps_its_reason_in_the_short_negative_cache() -> None:
+    clock, inner = Clock(), QuotaEstimator()
+    cached = _cached(inner, clock, ttl=300, negative=30)
+
+    async def run():
+        first = await cached.estimate(A, B, "car")
+        clock.now += 10
+        second = await cached.estimate(A, B, "car")  # inside 30 s: no new Google call
+        clock.now += 30
+        await cached.estimate(A, B, "car")  # negative entry expired: asks again
+        return first, second
+
+    first, second = asyncio.run(run())
+
+    assert first == second == TrafficUnavailable(reason="quota")
+    assert inner.calls == 2
 
 
 class StampingEstimator(TrafficEstimator):

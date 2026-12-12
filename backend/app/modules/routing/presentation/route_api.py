@@ -113,6 +113,7 @@ async def calculate_route(
         traffic_duration_s=traffic.duration_s,
         traffic_free_flow_duration_s=traffic.free_flow_duration_s,
         traffic_source=traffic.source,
+        traffic_reason=traffic.reason,
         traffic_measured_at=traffic.measured_at,
         traffic_delay_ratio=_delay_ratio(traffic.duration_s, traffic.free_flow_duration_s),
         toll_present=toll_present,
